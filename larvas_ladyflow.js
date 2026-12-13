@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         LADY FLOW — LARVAS KNIGHT v1.0
 // @namespace    ladyflow
-// @version      1.0.3
-// @description  v1.0.3: con cualquier alerta de la extensión Alertas JM (objeto al lado, staff, anti-bot, te nombran) se queda QUIETO 2 min (sigue curando y pegando) y luego sigue solo. v1.0.2: chase SIEMPRE puesto (también cerca de agujeros); si en 2,5 s no le quita vida (bloqueado) cambia a la más cercana. v1.0.1: la lista de amigos (Chancellor en VIP) ya no dispara el QUIETO. v1.0 (13-12-2026): copia de MAGO MALO LARVAS v1.2 para Lady Flow (knight). Ataca con F1 (más cercano), chase siempre, recorre TODA la cueva de larvas de Ankrahmun (planta 8) con el mapa guardado, evita agujeros. NO cura: la curación va aparte (extensión Minibia Curación JM: F2 fluid <100, F3 exura <150, F4 utani hur maná >85). Bucles en Worker para que siga con la ventana minimizada. Graba el recorrido en localStorage "__ladyflow_trail".
+// @version      1.0.4
+// @description  v1.0.4: con una larva en Battle no sigue la ruta, va a por ella (solo si en 8 s no puede atacar a ninguna sigue andando). v1.0.3: con cualquier alerta de la extensión Alertas JM (objeto al lado, staff, anti-bot, te nombran) se queda QUIETO 2 min (sigue curando y pegando) y luego sigue solo. v1.0.2: chase SIEMPRE puesto (también cerca de agujeros); si en 2,5 s no le quita vida (bloqueado) cambia a la más cercana. v1.0.1: la lista de amigos (Chancellor en VIP) ya no dispara el QUIETO. v1.0 (13-12-2026): copia de MAGO MALO LARVAS v1.2 para Lady Flow (knight). Ataca con F1 (más cercano), chase siempre, recorre TODA la cueva de larvas de Ankrahmun (planta 8) con el mapa guardado, evita agujeros. NO cura: la curación va aparte (extensión Minibia Curación JM: F2 fluid <100, F3 exura <150, F4 utani hur maná >85). Bucles en Worker para que siga con la ventana minimizada. Graba el recorrido en localStorage "__ladyflow_trail".
 // @match        https://minibia.com/play*
 // @run-at       document-idle
 // @grant        none
@@ -109,7 +109,10 @@ function walker() {
   if (Date.now() < S.staffUntil) return;
   if (S.danger(pos.x, pos.y)) { let b = null, bd = 1e9; for (let dx = -6; dx <= 6; dx++) for (let dy = -4; dy <= 4; dy++) { const x = pos.x + dx, y = pos.y + dy; if (walk(x, y)) { const d = Math.abs(dx) + Math.abs(dy); if (d < bd) { bd = d; b = [dx, dy]; } } }
     if (b && Date.now() - W.lastClick > 600) { screenClick(b[0], b[1]); W.lastClick = Date.now(); S.L('⚠ zona agujero → me aparto'); } return; }
-  if (targeted()) { W.stuckSince = Date.now(); W.path = null; W.clickT = null; return; }
+  if (targeted()) { W.stuckSince = Date.now(); W.path = null; W.clickT = null; W.monNoTgt = 0; return; }
+  // v1.0.4: si hay una larva en Battle, NO seguir la ruta: esperar a engancharla (F1). Solo si en 8 s no se puede atacar a ninguna, seguir andando.
+  if (mons().length) { if (!W.monNoTgt) W.monNoTgt = Date.now(); if (Date.now() - W.monNoTgt < 8000) { W.stuckSince = Date.now(); W.path = null; W.clickT = null; return; } }
+  else W.monNoTgt = 0;
   const g = W.wp[W.i];
   if (Math.max(Math.abs(g[0] - pos.x), Math.abs(g[1] - pos.y)) <= 2) {
     const hv = S.heat[W.i] || 0; if (hv >= 3 && !W.waitT) W.waitT = Date.now() + Math.min(6000, 1000 * hv);   // donde más salen, espera un poco
@@ -137,7 +140,7 @@ async function boot() {
   const jobs = [[safe(healAtk), 200], [safe(extras), 250], [safe(walker), 150], [() => loadMap().catch(() => {}), 60000], [safe(fallCheck), 1200]].map(([f, ms]) => ({ f, ms, t: 0 }));
   S.worker = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),50)'], { type: 'text/javascript' })));
   S.worker.onmessage = () => { const n = Date.now(); for (const j of jobs) if (n - j.t >= j.ms) { j.t = n; j.f(); } };
-  S.L('ON v1.0.3 (knight, F1)');
+  S.L('ON v1.0.4 (knight, F1)');
 }
 boot();
 })();
