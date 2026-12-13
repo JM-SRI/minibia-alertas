@@ -2,14 +2,15 @@
 // Solo cura: lee la vida y el maná de las barras y pulsa la hotkey. No anda, no ataca.
 // Funciona aunque la ventana esté minimizada (temporizador en un Worker).
 (() => {
-  const VER = '1.0.0';
+  const VER = '1.1.0';
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   /* ---------- CONFIG POR PERSONAJE (solo cura a los que estén aquí) ---------- */
   const CHARS = {
     'Lady Flow': {
-      fluid: { key: 'F2', hpBelow: 120 },   // life fluid con vida < 120
-      exura: { key: 'F3', manaFrom: 85 },   // exura siempre que el maná esté lleno o >= 85
+      fluid: { key: 'F2', hpBelow: 100 },   // life fluid con vida < 100
+      exura: { key: 'F3', hpBelow: 150, manaFrom: 20 }, // exura solo con vida < 150
+      utani: { key: 'F4', manaAbove: 85 },  // utani hur siempre que el maná pase de 85
     },
   };
 
@@ -29,7 +30,7 @@
     return e ? e.textContent.trim() : '';
   };
 
-  const S = window.__jmCura = { VER, CHARS, last: {}, n: { fluid: 0, exura: 0 }, err: null };
+  const S = window.__jmCura = { VER, CHARS, last: {}, n: { fluid: 0, exura: 0, utani: 0 }, err: null };
 
   function tick() {
     try {
@@ -40,8 +41,12 @@
         if (t - (S.last.fluid || 0) > 1000) { S.last.fluid = t; press(c.fluid.key); S.n.fluid++; }
         return;                                    // con la vida baja, primero el fluid
       }
-      if (c.exura && m && (m.v >= c.exura.manaFrom || m.v >= m.max) && t - (S.last.exura || 0) > 1500) {
-        S.last.exura = t; press(c.exura.key); S.n.exura++;
+      if (c.exura && m && h.v < c.exura.hpBelow && m.v >= c.exura.manaFrom) {
+        if (t - (S.last.exura || 0) > 1000) { S.last.exura = t; press(c.exura.key); S.n.exura++; }
+        return;                                    // con la vida por debajo, primero el exura
+      }
+      if (c.utani && m && m.v > c.utani.manaAbove && t - (S.last.utani || 0) > 2000) {
+        S.last.utani = t; press(c.utani.key); S.n.utani++;
       }
     } catch (e) { S.err = String(e); }
   }
