@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         LADY FLOW — LARVAS KNIGHT v1.0
 // @namespace    ladyflow
-// @version      1.0
-// @description  v1.0 (13-12-2026): copia de MAGO MALO LARVAS v1.2 para Lady Flow (knight). Ataca con F1 (más cercano), chase siempre, recorre TODA la cueva de larvas de Ankrahmun (planta 8) con el mapa guardado, evita agujeros. NO cura: la curación va aparte (extensión Minibia Curación JM: F2 fluid <100, F3 exura <150, F4 utani hur maná >85). Bucles en Worker para que siga con la ventana minimizada. Graba el recorrido en localStorage "__ladyflow_trail".
+// @version      1.0.1
+// @description  v1.0.1: la lista de amigos (Chancellor en VIP) ya no dispara el QUIETO. v1.0 (13-12-2026): copia de MAGO MALO LARVAS v1.2 para Lady Flow (knight). Ataca con F1 (más cercano), chase siempre, recorre TODA la cueva de larvas de Ankrahmun (planta 8) con el mapa guardado, evita agujeros. NO cura: la curación va aparte (extensión Minibia Curación JM: F2 fluid <100, F3 exura <150, F4 utani hur maná >85). Bucles en Worker para que siga con la ventana minimizada. Graba el recorrido en localStorage "__ladyflow_trail".
 // @match        https://minibia.com/play*
 // @run-at       document-idle
 // @grant        none
@@ -77,7 +77,7 @@ const screenClick = (dx, dy) => { const s = document.getElementById('screen'); c
 S.rope = () => { press('F5'); setTimeout(() => screenClick(0, 0), 250); S.L('¡caído a la 9! rope F5'); };
 S.staffUntil = 0;
 const STAFF = /\b(GOD\s*Minibia|Chancellor|Gamemaster)\b/i;
-new MutationObserver(list => { for (const r of list) for (const n of r.addedNodes) { const t = n.textContent || ''; if (t.length < 400 && STAFF.test(t) && !/LADY FLOW/.test(t)) { S.staffUntil = Date.now() + 120000; S.L('⚠ STAFF: ' + t.slice(0, 80) + ' — QUIETO 2 min'); } } }).observe(document.body, { childList: true, subtree: true });
+new MutationObserver(list => { for (const r of list) for (const n of r.addedNodes) { if (n.nodeType === 1 ? n.closest('#friend-window, .window.vip, [id*=friend]') : (n.parentElement && n.parentElement.closest('#friend-window, [id*=friend]'))) continue; const t = n.textContent || ''; if (/✕/.test(t)) continue; if (t.length < 400 && STAFF.test(t) && !/LADY FLOW/.test(t)) { S.staffUntil = Date.now() + 120000; S.L('⚠ STAFF: ' + t.slice(0, 80) + ' — QUIETO 2 min'); } } }).observe(document.body, { childList: true, subtree: true });
 
 /* ---------- bucles ---------- */
 function healAtk() {
@@ -135,7 +135,7 @@ async function boot() {
   const jobs = [[safe(healAtk), 200], [safe(extras), 250], [safe(walker), 150], [() => loadMap().catch(() => {}), 60000], [safe(fallCheck), 1200]].map(([f, ms]) => ({ f, ms, t: 0 }));
   S.worker = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),50)'], { type: 'text/javascript' })));
   S.worker.onmessage = () => { const n = Date.now(); for (const j of jobs) if (n - j.t >= j.ms) { j.t = n; j.f(); } };
-  S.L('ON v1.0 (knight, F1)');
+  S.L('ON v1.0.1 (knight, F1)');
 }
 boot();
 })();
