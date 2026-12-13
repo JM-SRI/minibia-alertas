@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         LADY FLOW — LARVAS KNIGHT v1.0
 // @namespace    ladyflow
-// @version      1.0.4
-// @description  v1.0.4: con una larva en Battle no sigue la ruta, va a por ella (solo si en 8 s no puede atacar a ninguna sigue andando). v1.0.3: con cualquier alerta de la extensión Alertas JM (objeto al lado, staff, anti-bot, te nombran) se queda QUIETO 2 min (sigue curando y pegando) y luego sigue solo. v1.0.2: chase SIEMPRE puesto (también cerca de agujeros); si en 2,5 s no le quita vida (bloqueado) cambia a la más cercana. v1.0.1: la lista de amigos (Chancellor en VIP) ya no dispara el QUIETO. v1.0 (13-12-2026): copia de MAGO MALO LARVAS v1.2 para Lady Flow (knight). Ataca con F1 (más cercano), chase siempre, recorre TODA la cueva de larvas de Ankrahmun (planta 8) con el mapa guardado, evita agujeros. NO cura: la curación va aparte (extensión Minibia Curación JM: F2 fluid <100, F3 exura <150, F4 utani hur maná >85). Bucles en Worker para que siga con la ventana minimizada. Graba el recorrido en localStorage "__ladyflow_trail".
+// @version      1.0.5
+// @description  v1.0.5: aprende — desde la 2ª vuelta salta 2 de cada 3 vueltas los puntos donde nunca sale nada (y donde más salen espera más); agujero del centro 33164,32684 (baja a scarabs) prohibido en 7 casillas + chase fuera a ≤2 casillas; también se evita la marca de 33153,32686. v1.0.4: con una larva en Battle no sigue la ruta, va a por ella (solo si en 8 s no puede atacar a ninguna sigue andando). v1.0.3: con cualquier alerta de la extensión Alertas JM (objeto al lado, staff, anti-bot, te nombran) se queda QUIETO 2 min (sigue curando y pegando) y luego sigue solo. v1.0.2: chase SIEMPRE puesto (también cerca de agujeros); si en 2,5 s no le quita vida (bloqueado) cambia a la más cercana. v1.0.1: la lista de amigos (Chancellor en VIP) ya no dispara el QUIETO. v1.0 (13-12-2026): copia de MAGO MALO LARVAS v1.2 para Lady Flow (knight). Ataca con F1 (más cercano), chase siempre, recorre TODA la cueva de larvas de Ankrahmun (planta 8) con el mapa guardado, evita agujeros. NO cura: la curación va aparte (extensión Minibia Curación JM: F2 fluid <100, F3 exura <150, F4 utani hur maná >85). Bucles en Worker para que siga con la ventana minimizada. Graba el recorrido en localStorage "__ladyflow_trail".
 // @match        https://minibia.com/play*
 // @run-at       document-idle
 // @grant        none
@@ -89,7 +89,7 @@ function healAtk() {
 }
 function extras() {
   const h = bar('health-bar'), m = bar('mana-bar'); if (!h || h.v <= 0) return; const t = Date.now();
-  const wantChase = true; // v1.0.2: perseguir SIEMPRE (el chase del juego no pisa agujeros)
+  const wantChase = !(L.pos && Math.max(Math.abs(L.pos.x - 33164), Math.abs(L.pos.y - 32684)) <= 2); // v1.0.5: perseguir siempre, salvo a 2 casillas o menos del agujero del centro (33164,32684)
   const act = document.querySelector('button.chase-mode-btn.active'); const isChase = act && !/^Stand/.test(act.title);
   if (wantChase !== isChase) { const b = document.querySelector(wantChase ? 'button.chase-mode-btn[title^="Chase"]' : 'button.chase-mode-btn[title^="Stand"]'); if (b) b.click(); }
   const tw = targeted(); if (tw && !S.wasT) S.heat[W.i] = (S.heat[W.i] || 0) + 1; S.wasT = !!tw;
@@ -117,7 +117,10 @@ function walker() {
   if (Math.max(Math.abs(g[0] - pos.x), Math.abs(g[1] - pos.y)) <= 2) {
     const hv = S.heat[W.i] || 0; if (hv >= 3 && !W.waitT) W.waitT = Date.now() + Math.min(6000, 1000 * hv);   // donde más salen, espera un poco
     if (W.waitT && Date.now() < W.waitT) return; W.waitT = 0;
-    W.i = (W.i + 1) % W.wp.length; W.path = null; W.clickT = null; if (!W.i) W.laps++; S.L('punto ' + (W.i + 1) + '/' + W.wp.length); return; }
+    W.i = (W.i + 1) % W.wp.length; if (!W.i) W.laps++;
+    // v1.0.5: desde la 2ª vuelta, los puntos donde nunca ha salido nada se saltan 2 de cada 3 vueltas
+    if (W.laps >= 1 && W.laps % 3 !== 0 && W.wp.some((_, j) => (S.heat[j] || 0) > 0)) { let g2 = 0; while (!(S.heat[W.i] || 0) && g2++ < W.wp.length) { W.i = (W.i + 1) % W.wp.length; if (!W.i) W.laps++; } }
+    W.path = null; W.clickT = null; S.L('punto ' + (W.i + 1) + '/' + W.wp.length + ' (vuelta ' + (W.laps + 1) + ')'); return; }
   if (Date.now() - W.stuckSince > 3000) { W.path = null; W.clickT = null; W.stuckSince = Date.now(); W.stk = (W.stk || 0) + 1; if (W.stk >= 2) { W.stk = 0; W.i = (W.i + 1) % W.wp.length; S.L('atascado → punto ' + (W.i + 1)); } return; }
   if (!W.path) W.path = path(pos, g); if (!W.path) { W.i = (W.i + 1) % W.wp.length; return; }
   let idx = 0; for (let i = 0; i < W.path.length; i++) if (W.path[i][0] === pos.x && W.path[i][1] === pos.y) idx = i + 1;
@@ -140,7 +143,7 @@ async function boot() {
   const jobs = [[safe(healAtk), 200], [safe(extras), 250], [safe(walker), 150], [() => loadMap().catch(() => {}), 60000], [safe(fallCheck), 1200]].map(([f, ms]) => ({ f, ms, t: 0 }));
   S.worker = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),50)'], { type: 'text/javascript' })));
   S.worker.onmessage = () => { const n = Date.now(); for (const j of jobs) if (n - j.t >= j.ms) { j.t = n; j.f(); } };
-  S.L('ON v1.0.4 (knight, F1)');
+  S.L('ON v1.0.5 (knight, F1)');
 }
 boot();
 })();
