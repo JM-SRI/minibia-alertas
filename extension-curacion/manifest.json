@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Minibia Curación JM",
+  "version": "1.0.0",
+  "description": "Autocura por personaje (life fluid / exura). Se actualiza sola desde GitHub (JM-SRI/minibia-alertas/curacion.js).",
+  "permissions": ["storage"],
+  "host_permissions": ["https://api.github.com/*", "https://raw.githubusercontent.com/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    { "matches": ["https://minibia.com/play*", "https://www.minibia.com/play*"], "js": ["cargador.js"], "run_at": "document_idle" }
+  ]
+}
