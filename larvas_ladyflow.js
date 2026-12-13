@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         LADY FLOW — LARVAS KNIGHT v1.0
 // @namespace    ladyflow
-// @version      1.0.1
-// @description  v1.0.1: la lista de amigos (Chancellor en VIP) ya no dispara el QUIETO. v1.0 (13-12-2026): copia de MAGO MALO LARVAS v1.2 para Lady Flow (knight). Ataca con F1 (más cercano), chase siempre, recorre TODA la cueva de larvas de Ankrahmun (planta 8) con el mapa guardado, evita agujeros. NO cura: la curación va aparte (extensión Minibia Curación JM: F2 fluid <100, F3 exura <150, F4 utani hur maná >85). Bucles en Worker para que siga con la ventana minimizada. Graba el recorrido en localStorage "__ladyflow_trail".
+// @version      1.0.2
+// @description  v1.0.2: chase SIEMPRE puesto (también cerca de agujeros); si en 2,5 s no le quita vida (bloqueado) cambia a la más cercana. v1.0.1: la lista de amigos (Chancellor en VIP) ya no dispara el QUIETO. v1.0 (13-12-2026): copia de MAGO MALO LARVAS v1.2 para Lady Flow (knight). Ataca con F1 (más cercano), chase siempre, recorre TODA la cueva de larvas de Ankrahmun (planta 8) con el mapa guardado, evita agujeros. NO cura: la curación va aparte (extensión Minibia Curación JM: F2 fluid <100, F3 exura <150, F4 utani hur maná >85). Bucles en Worker para que siga con la ventana minimizada. Graba el recorrido en localStorage "__ladyflow_trail".
 // @match        https://minibia.com/play*
 // @run-at       document-idle
 // @grant        none
@@ -87,13 +87,13 @@ function healAtk() {
 }
 function extras() {
   const h = bar('health-bar'), m = bar('mana-bar'); if (!h || h.v <= 0) return; const t = Date.now();
-  const wantChase = !(L.pos && S.danger(L.pos.x, L.pos.y, 2));
+  const wantChase = true; // v1.0.2: perseguir SIEMPRE (el chase del juego no pisa agujeros)
   const act = document.querySelector('button.chase-mode-btn.active'); const isChase = act && !/^Stand/.test(act.title);
   if (wantChase !== isChase) { const b = document.querySelector(wantChase ? 'button.chase-mode-btn[title^="Chase"]' : 'button.chase-mode-btn[title^="Stand"]'); if (b) b.click(); }
   const tw = targeted(); if (tw && !S.wasT) S.heat[W.i] = (S.heat[W.i] || 0) + 1; S.wasT = !!tw;
   const w = targeted();
   if (w) { const hb = w.querySelector('.battle-window-target-stats-bar.health'); const key = (w.querySelector('.battle-window-target-title') || {}).textContent + '|' + (hb ? hb.style.width : '');
-    if (S.tk !== key) { S.tk = key; S.tkT = t; } else if (t - S.tkT > 4000 && t - (S.last.sw || 0) > 4000) { S.last.sw = t; S.tkT = t; press('F1'); S.L('bloqueado → al más cercano'); } }
+    if (S.tk !== key) { S.tk = key; S.tkT = t; } else if (t - S.tkT > 2500 && t - (S.last.sw || 0) > 2500) { S.last.sw = t; S.tkT = t; press('F1'); S.L('bloqueado → al más cercano'); } }
   else S.tk = null;
 }
 function walker() {
@@ -135,7 +135,7 @@ async function boot() {
   const jobs = [[safe(healAtk), 200], [safe(extras), 250], [safe(walker), 150], [() => loadMap().catch(() => {}), 60000], [safe(fallCheck), 1200]].map(([f, ms]) => ({ f, ms, t: 0 }));
   S.worker = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),50)'], { type: 'text/javascript' })));
   S.worker.onmessage = () => { const n = Date.now(); for (const j of jobs) if (n - j.t >= j.ms) { j.t = n; j.f(); } };
-  S.L('ON v1.0.1 (knight, F1)');
+  S.L('ON v1.0.2 (knight, F1)');
 }
 boot();
 })();
