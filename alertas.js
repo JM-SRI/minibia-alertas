@@ -1,14 +1,14 @@
-// Minibia Alertas JM v2.0.1 (13-11-2026) — la extensión la baja sola de GitHub (JM-SRI/minibia-alertas) y la mete en la página
+// Minibia Alertas JM v2.0.2 (13-12-2026: + Lady Flow; avisa al bot de larvas para que se pare) — la extensión la baja sola de GitHub (JM-SRI/minibia-alertas) y la mete en la página
 // Solo MIRA lo que se ve en pantalla y PITA. No toca el juego, no pulsa nada, no contesta a nadie.
 // Pita cada 2 s hasta que JM cierra el cartel rojo (abajo a la izquierda).
 (() => {
-  const VER = '2.0.1';
+  const VER = '2.0.2';
   if (window.__jmAlertas && window.__jmAlertas.stop) { try { window.__jmAlertas.stop(); } catch (e) {} }   // versión vieja fuera
   const IV = [], OBS = [];
   const every = (f, ms) => { const i = setInterval(f, ms); IV.push(i); return i; };
 
   /* ---------- CONFIG ---------- */
-  const ME = ['Matadorr', 'Best Mage'];                                   // sus personajes
+  const ME = ['Matadorr', 'Best Mage', 'Lady Flow'];                                   // sus personajes
   const FRIENDS = ['Cofilord', 'Zenku', 'Noah The King', 'Krzychuj', 'Peanut'];
   const NPCS = ['Sandra', 'Chrystal', 'Frederik', 'Alesar', 'Jack Fate'];  // NPCs: nunca alerta aunque digan su nombre
   let cfg = { antibot: true, god: true, nombre: true, suelo: true, vol: 25 };
@@ -71,6 +71,7 @@
     A.list.push(label);
     if (!A.active || kind === 'antibot') A.active = { kind, t0: now() };
     render(); tone(A.active.kind);
+    if (kind !== 'prueba') { try { window.dispatchEvent(new CustomEvent('jm-alerta', { detail: { kind, why } })); } catch (e) {} }   // el bot de larvas de Lady Flow se para al oírlo
   }
   every(() => { if (A.active) tone(A.active.kind); }, 2000);   // no para hasta que cierres el cartel
 
