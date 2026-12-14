@@ -2,7 +2,7 @@
 // Solo MIRA lo que se ve en pantalla y PITA. No toca el juego, no pulsa nada, no contesta a nadie.
 // Pita cada 2 s hasta que JM cierra el cartel rojo (abajo a la izquierda).
 (() => {
-  const VER = '2.0.2';
+  const VER = '2.0.3';
   if (window.__jmAlertas && window.__jmAlertas.stop) { try { window.__jmAlertas.stop(); } catch (e) {} }   // versión vieja fuera
   const IV = [], OBS = [];
   const every = (f, ms) => { const i = setInterval(f, ms); IV.push(i); return i; };
@@ -99,6 +99,8 @@
     const sp = speakerOf(t);
     if (STAFF.test(t) && (sp ? STAFF.test(sp.name) : /says|whispers|yells/i.test(t))) { fire('god', t); return; }
     if (sp && (inList(sp.name, FRIENDS) || inList(sp.name, NPCS))) return;
+    if (sp && !sp.player && /\{[a-z ]+\}|welcome on board|ask (me )?about/i.test(t)) return;   // NPC (barqueros, Captain …): palabras entre llaves
+    { const hm = t.match(/^\s*(\d{1,2}):(\d{2})/); if (hm) { const d = new Date(), m = d.getHours() * 60 + d.getMinutes(), lm = +hm[1] * 60 + +hm[2]; if (((m - lm) + 1440) % 1440 > 2) return; } }   // líneas viejas que se repintan al reconectar
     if (sp && sp.player) return;                                   // jugadores normales: nada
     if (now() - lastOwnChat < 30000) return;                       // respuesta de un NPC al que acaba de hablar
     const body = sp ? t.slice(t.indexOf(':') + 1) : t;
