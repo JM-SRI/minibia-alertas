@@ -276,7 +276,7 @@ function cycWalk(pos) {
     return;
   }
   W.stT = 0;
-  if (d <= 2) {
+  if (d <= (/^caracol/.test(w[3]) ? 1 : 2)) {   // en el caracol, hasta el fondo de cada punto
     const hv = S.heat[w[3]] || 0; if (hv >= 3 && !W.waitT) W.waitT = Date.now() + Math.min(5000, 1000 * hv);
     if (W.waitT && Date.now() < W.waitT) return; W.waitT = 0;
     W.ci = (W.ci + 1) % CR.length; if (!W.ci) W.laps++;
