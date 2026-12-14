@@ -327,7 +327,7 @@ function cycWalk(pos) {
   }
   W.stT = 0;
   if (d <= (/^caracol/.test(w[3]) ? 1 : 2)) {   // en el caracol, hasta el fondo de cada punto
-    if (!W.waitT) { heatCell(w[0], w[1], ZN.z).v++; heatDirty = true; const r = heatOf(w[0], w[1], ZN.z); if ((w[5] || 0) >= 10 && !(r !== null && r < 0.5)) { W.waitT = Date.now() + 4000; S.L(w[3] + ': aquí JM esperaba el spawn → espero 4 s'); } else if (S.saltaFrias && r !== null && r >= 2) { W.waitT = Date.now() + Math.min(5000, 1500 * r); S.L(w[3] + ': zona caliente (' + r.toFixed(1) + '/pasada) → espero el spawn'); } else W.waitT = 1; }
+    if (!W.waitT) { heatCell(w[0], w[1], ZN.z).v++; heatDirty = true; const r = heatOf(w[0], w[1], ZN.z); if ((w[5] || 0) >= 10) { W.waitT = Date.now() + 4000; S.L(w[3] + ': aquí JM esperaba el spawn → espero 4 s'); } else if (S.saltaFrias && r !== null && r >= 2) { W.waitT = Date.now() + Math.min(5000, 1500 * r); S.L(w[3] + ': zona caliente (' + r.toFixed(1) + '/pasada) → espero el spawn'); } else W.waitT = 1; }
     if (W.waitT > 1 && Date.now() < W.waitT) return; W.waitT = 0;
     W.ci = (W.ci + 1) % CR.length; if (!W.ci) W.laps++;
     for (let g = 0; g < (S.saltaFrias ? 6 : 0); g++) { const n = CR[W.ci];   // v1.5.4: con la ruta de JM NO se salta nada
