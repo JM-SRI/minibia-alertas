@@ -2,7 +2,7 @@
 // Solo MIRA lo que se ve en pantalla y PITA. No toca el juego, no pulsa nada, no contesta a nadie.
 // Pita cada 2 s hasta que JM cierra el cartel rojo (abajo a la izquierda).
 (() => {
-  const VER = '2.0.4';
+  const VER = '2.0.5';
   if (window.__jmAlertas && window.__jmAlertas.stop) { try { window.__jmAlertas.stop(); } catch (e) {} }   // versión vieja fuera
   const IV = [], OBS = [];
   const every = (f, ms) => { const i = setInterval(f, ms); IV.push(i); return i; };
@@ -225,6 +225,13 @@
         if (diff(f1, f0, tx, ty) > 0.25 && diff(f2, f1, tx, ty) < 0.05 && diff(f3, f2, tx, ty) < 0.05 && diff(f3, f0, tx, ty) > 0.25) {
           if (S.lastTile[k] && t - S.lastTile[k] < 60000) continue;
           S.lastTile[k] = t;
+          // v2.0.5: foto de antes y después (5x5 casillas alrededor) para saber QUÉ ha detectado
+          try {
+            const pic = arr => { const c = document.createElement('canvas'); c.width = W; c.height = W; const x = c.getContext('2d'); const im = x.createImageData(W, W); im.data.set(arr); x.putImageData(im, 0, 0); x.strokeStyle = '#ff0'; x.lineWidth = 2; x.strokeRect(tx * tt, ty * tt, tt, tt); return c.toDataURL('image/png'); };
+            const f = { t: new Date().toLocaleString('es-ES'), casilla: k, antes: pic(f0), despues: pic(f3) };
+            const L = JSON.parse(localStorage.getItem('__jmSueloFotos') || '[]'); L.push(f); while (L.length > 8) L.shift();
+            localStorage.setItem('__jmSueloFotos', JSON.stringify(L));
+          } catch (e) {}
           fire('suelo', 'casilla ' + k, 60000);
         }
       }
