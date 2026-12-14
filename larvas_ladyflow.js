@@ -301,6 +301,8 @@ function stepTo(pos, goal, freeR) {   // anda hacia goal; freeR: radio alrededor
   return true;
 }
 function cycWalk(pos) {
+  if (!(W.ci >= 0)) { const sv = +localStorage.getItem('__lf_ci'); const q = CR[sv]; if (q && q[2] === ZN.z && Math.max(Math.abs(q[0] - pos.x), Math.abs(q[1] - pos.y)) <= 15) { W.ci = sv; S.L('sigo tu ruta donde iba (casilla ' + sv + ')'); } }   // v1.6.3: al recargar, sigue donde iba
+  if (W.ci !== W.ciSv && W.ci >= 0) { W.ciSv = W.ci; try { localStorage.setItem('__lf_ci', W.ci); } catch (e) {} }
   if (!(W.ci >= 0)) { let bi = 0, bd = 1e9; CR.forEach((w, i) => { if (w[2] !== ZN.z) return; const d = Math.abs(w[0] - pos.x) + Math.abs(w[1] - pos.y); if (d < bd) { bd = d; bi = i; } }); W.ci = bi; S.L('ruta Matadorr: empiezo en ' + CR[bi][3]); }
   let w = CR[W.ci];
   if (w[2] !== ZN.z) {   // he cambiado de planta: sigo por el siguiente punto de esta planta
