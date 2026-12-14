@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Lady Flow",
+  "version": "1.0.0",
+  "description": "Caza de larvas, cura, alertas y panel de Lady Flow (Minibia). Se actualiza sola desde GitHub (JM-SRI/minibia-alertas).",
+  "permissions": ["storage", "scripting", "tabs"],
+  "host_permissions": ["https://minibia.com/*", "https://www.minibia.com/*", "https://api.github.com/*", "https://raw.githubusercontent.com/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    { "matches": ["https://minibia.com/play*", "https://www.minibia.com/play*"], "js": ["cargador.js"], "run_at": "document_idle" }
+  ]
+}

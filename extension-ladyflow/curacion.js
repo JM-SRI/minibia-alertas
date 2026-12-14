@@ -1,0 +1,58 @@
+// Minibia Curación JM — la extensión "Minibia Curación JM" se baja este archivo de GitHub cada 3 min y lo mete en la página.
+// Solo cura: lee la vida y el maná de las barras y pulsa la hotkey. No anda, no ataca.
+// Funciona aunque la ventana esté minimizada (temporizador en un Worker).
+(() => {
+  const VER = '1.1.0';
+  if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
+
+  /* ---------- CONFIG POR PERSONAJE (solo cura a los que estén aquí) ---------- */
+  const CHARS = {
+    'Lady Flow': {
+      fluid: { key: 'F2', hpBelow: 100 },   // life fluid con vida < 100
+      exura: { key: 'F3', hpBelow: 150, manaFrom: 20 }, // exura solo con vida < 150
+      utani: { key: 'F4', manaAbove: 85 },  // utani hur siempre que el maná pase de 85
+    },
+  };
+
+  const KC = { F1: 112, F2: 113, F3: 114, F4: 115, F5: 116, F6: 117, F7: 118, F8: 119, F9: 120, F10: 121, F11: 122, F12: 123 };
+  const press = k => {
+    const o = { key: k, code: k, keyCode: KC[k], which: KC[k], bubbles: true, cancelable: true, view: window };
+    document.body.dispatchEvent(new KeyboardEvent('keydown', o));
+    setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keyup', o)), 40);
+  };
+  const bar = id => {
+    const e = document.querySelector('#' + id + ' .percentage');
+    const m = e && e.textContent.match(/(\d+)\s*\/\s*(\d+)/);
+    return m ? { v: +m[1], max: +m[2] } : null;
+  };
+  const charName = () => {
+    const e = document.querySelector('.character-select-row.selected .character-select-name');
+    return e ? e.textContent.trim() : '';
+  };
+
+  const S = window.__jmCura = { VER, CHARS, last: {}, n: { fluid: 0, exura: 0, utani: 0 }, err: null };
+
+  function tick() {
+    try {
+      const c = CHARS[charName()]; if (!c) return;
+      const h = bar('health-bar'), m = bar('mana-bar'); if (!h || h.v <= 0) return;
+      const t = Date.now();
+      if (c.fluid && h.v < c.fluid.hpBelow) {
+        if (t - (S.last.fluid || 0) > 1000) { S.last.fluid = t; press(c.fluid.key); S.n.fluid++; }
+        return;                                    // con la vida baja, primero el fluid
+      }
+      if (c.exura && m && h.v < c.exura.hpBelow && m.v >= c.exura.manaFrom) {
+        if (t - (S.last.exura || 0) > 1000) { S.last.exura = t; press(c.exura.key); S.n.exura++; }
+        return;                                    // con la vida por debajo, primero el exura
+      }
+      if (c.utani && m && m.v > c.utani.manaAbove && t - (S.last.utani || 0) > 2000) {
+        S.last.utani = t; press(c.utani.key); S.n.utani++;
+      }
+    } catch (e) { S.err = String(e); }
+  }
+
+  const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),200)'], { type: 'text/javascript' })));
+  w.onmessage = tick;
+  S.stop = () => w.terminate();
+  console.log('[Minibia Curación JM] v' + VER + ' activa');
+})();

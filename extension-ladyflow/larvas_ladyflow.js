@@ -1,0 +1,155 @@
+// ==UserScript==
+// @name         LADY FLOW — LARVAS KNIGHT v1.0
+// @namespace    ladyflow
+// @version      1.0.6
+// @description  v1.0.6: nunca quieto — con 'There is no way' suelta la larva inalcanzable 3 s y sigue la ruta (o salta al siguiente punto); espera por larvas sin enganchar 4 s (antes 8); atasco a los 2 s. v1.0.5: aprende — desde la 2ª vuelta salta 2 de cada 3 vueltas los puntos donde nunca sale nada (y donde más salen espera más); agujero del centro 33164,32684 (baja a scarabs) prohibido en 7 casillas + chase fuera a ≤2 casillas; también se evita la marca de 33153,32686. v1.0.4: con una larva en Battle no sigue la ruta, va a por ella (solo si en 8 s no puede atacar a ninguna sigue andando). v1.0.3: con cualquier alerta de la extensión Alertas JM (objeto al lado, staff, anti-bot, te nombran) se queda QUIETO 2 min (sigue curando y pegando) y luego sigue solo. v1.0.2: chase SIEMPRE puesto (también cerca de agujeros); si en 2,5 s no le quita vida (bloqueado) cambia a la más cercana. v1.0.1: la lista de amigos (Chancellor en VIP) ya no dispara el QUIETO. v1.0 (13-12-2026): copia de MAGO MALO LARVAS v1.2 para Lady Flow (knight). Ataca con F1 (más cercano), chase siempre, recorre TODA la cueva de larvas de Ankrahmun (planta 8) con el mapa guardado, evita agujeros. NO cura: la curación va aparte (extensión Minibia Curación JM: F2 fluid <100, F3 exura <150, F4 utani hur maná >85). Bucles en Worker para que siga con la ventana minimizada. Graba el recorrido en localStorage "__ladyflow_trail".
+// @match        https://minibia.com/play*
+// @run-at       document-idle
+// @grant        none
+// ==/UserScript==
+/* 13-12-2026. Barra de Lady Flow: F1 atacar más cercano · F2 life fluid · F3 exura · F4 utani hur (la cura la hace la extensión Minibia Curación JM).
+   Comandos consola: __LF.stop()  __LF.walk.on=false (deja de andar)
+   Si no arranca la posición: __LOC.pos={x:33153,y:32684,z:8} estando en la cueva. */
+(function () {
+'use strict';
+const START_POS = { x: 33153, y: 32684, z: 8 };
+const MON = /\b(larva|scarab|scorpion|slime|gargoyle|skeleton|mummy|ghoul|crypt|hyaena|snake|cobra|lion|rat|bat|spider|tarantula|beetle|bug|wasp|rotworm|carrion|worm|crocodile|toad|serpent|lizard|stone|golem|djinn|efreet|marid|nomad|bandit|wolf|bear|troll|orc|dwarf|elf|cyclops|minotaur|demon|dragon|ghost|zombie|vampire|banshee|bonelord|ancient|alpha)\b/i;
+const FLOOR = new Set([0x996633, 0x999999]);
+const KC = { F1: 112, F2: 113, F3: 114, F4: 115, F5: 116, F7: 118 };
+
+const bar = id => { const e = document.querySelector('#' + id + ' .percentage'); const m = e && e.textContent.match(/(\d+)\s*\/\s*(\d+)/); return m ? { v: +m[1], max: +m[2] } : null; };
+const press = k => { const kc = KC[k]; const o = { key: k, code: k, keyCode: kc, which: kc, bubbles: true, cancelable: true, view: window }; document.body.dispatchEvent(new KeyboardEvent('keydown', o)); setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keyup', o)), 40); };
+const battle = () => [...document.querySelectorAll('#battle-window .battle-window-target-wrapper')].filter(w => w.offsetParent && getComputedStyle(w).display !== 'none');
+const mons = () => battle().map(w => ({ w, name: ((w.querySelector('.battle-window-target-title') || {}).textContent || '').trim(), b: w.style.border || '' })).filter(e => MON.test(e.name));
+const targeted = () => battle().find(w => /red/i.test(w.style.border || ''));
+
+function clickAt(el, x, y) {
+  const pv = (t, b) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: b, pointerId: 1, pointerType: 'mouse', isPrimary: true }));
+  const ev = (t, b) => el.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: b, view: window }));
+  pv('pointerdown', 1); ev('mousedown', 1); setTimeout(() => { pv('pointerup', 0); ev('mouseup', 0); ev('click', 0); }, 50);
+}
+function clickMM(dx, dy) { const m = document.getElementById('minimap'); const r = m.getBoundingClientRect(); const k = r.width / 160; dx = Math.max(-75, Math.min(75, dx)); dy = Math.max(-75, Math.min(75, dy)); clickAt(m, r.x + (80.5 + dx) * k, r.y + (80.5 + dy) * k); }
+
+/* ---------- estado + badge ---------- */
+let badge;
+if (window.__LF && window.__LF.stop) { try { window.__LF.stop(); } catch (e) {} }
+const S = window.__LF = {
+  EX: 210, UH: 120, heat: {}, UTANI_MANA: 470, log: [], last: {}, atk: 0, ex: 0, uh: 0, ut: 0,
+  L(m) { this.log.push(new Date().toLocaleTimeString('es-ES') + ' ' + m); if (this.log.length > 2000) this.log.shift(); if (badge) badge.textContent = 'LADY FLOW: ' + m; },
+  stop() { if (this.worker) this.worker.terminate(); if (badge) badge.remove(); }
+};
+const cd = (k, ms) => { const t = Date.now(); if (t - (S.last[k] || 0) < ms) return false; S.last[k] = t; return true; };
+
+/* ---------- localizador (minimapa vs mapa guardado en IndexedDB) ---------- */
+const L = window.__LOC = { map: new Map(), pos: null };
+async function loadMap() {
+  const db = await new Promise((r, j) => { const q = indexedDB.open('game'); q.onsuccess = () => r(q.result); q.onerror = () => j(q.error); });
+  const all = await new Promise(r => { const q = db.transaction('minimap', 'readonly').objectStore('minimap').getAll(); q.onsuccess = () => r(q.result); q.onerror = () => r([]); });
+  for (const a of all) L.map.set(String(a.chunk), a.data);
+}
+L.px = (x, y, z) => { const d = L.map.get(Math.floor(x / 128) + '.' + Math.floor(y / 128) + '.' + z); if (!d) return -1; const i = ((y % 128) * 128 + (x % 128)) * 4; return (d.data[i] << 16) | (d.data[i + 1] << 8) | d.data[i + 2]; };
+const cv = document.createElement('canvas'); cv.width = 160; cv.height = 160; const cx = cv.getContext('2d', { willReadFrequently: true });
+L.samp = () => { cx.drawImage(document.getElementById('minimap'), 0, 0); const d = cx.getImageData(0, 0, 160, 160).data; const o = []; for (let v = 0; v < 160; v += 2) for (let u = 0; u < 160; u += 2) { const i = (v * 160 + u) * 4; if (d[i + 3] < 255) continue; const a = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2]; if (!a || a === 0xff0000 || a === 0xffff00) continue; o.push([u - 80, v - 80, a]); } return o; };
+L.loc = (p0, rad, zs) => { const Sm = L.samp(); let b = { sc: -1 }; for (const z of zs) for (let x = p0.x - rad; x <= p0.x + rad; x++) for (let y = p0.y - rad; y <= p0.y + rad; y++) { let ok = 0, n = 0; for (const [du, dv, a] of Sm) { const q = L.px(x + du, y + dv, z); if (q <= 0) continue; n++; if (q === a) ok++; } const sc = n > 50 ? ok / n : 0; if (sc > b.sc) b = { x, y, z, sc, n }; } return b; };
+
+/* ---------- recorrido de toda la cueva (v1.2: puntos que cubren TODA la zona alcanzable, sin pisar agujeros) ---------- */
+S.HOLES = [[33153, 32686, 3], [33164, 32684, 7]];   // agujeros amarillos [x,y,radio prohibido]; el de arriba-dcha ni asomarse
+S.danger = (x, y, extra = 0) => S.HOLES.some(h => Math.max(Math.abs(h[0] - x), Math.abs(h[1] - y)) <= h[2] + extra);
+const walk = (x, y) => FLOOR.has(L.px(x, y, 8)) && !S.danger(x, y);
+const K = (x, y) => x + ',' + y, DIRS = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+function path(s, g) {
+  const D = new Set([K(s.x, s.y)]), P = new Map(), q = [[s.x, s.y]], G = K(g[0], g[1]); let h = 0;
+  while (h < q.length) { const [x, y] = q[h++]; if (K(x, y) === G) break;
+    for (const [ax, ay] of DIRS) { const nx = x + ax, ny = y + ay, kk = K(nx, ny); if (D.has(kk) || !walk(nx, ny)) continue; if (ax && ay && (!walk(x + ax, y) || !walk(x, y + ay))) continue; D.add(kk); P.set(kk, [x, y]); q.push([nx, ny]); } }
+  if (!P.has(G)) return null; const out = []; let c = G; while (c && c !== K(s.x, s.y)) { out.unshift(c.split(',').map(Number)); const p = P.get(c); c = p && p.join(','); } return out;
+}
+function buildTour(s) {
+  const D = new Set([K(s.x, s.y)]), q = [[s.x, s.y]]; let h = 0;
+  while (h < q.length) { const [x, y] = q[h++]; for (const [ax, ay] of DIRS) { const nx = x + ax, ny = y + ay, kk = K(nx, ny); if (D.has(kk) || !walk(nx, ny)) continue; if (ax && ay && (!walk(x + ax, y) || !walk(x, y + ay))) continue; D.add(kk); q.push([nx, ny]); } }
+  const unc = new Set(D), pts = [];
+  while (unc.size) { let best = null, bc = -1; for (const st of unc) { const [x, y] = st.split(',').map(Number); let c = 0; for (let dx = -5; dx <= 5; dx++) for (let dy = -3; dy <= 3; dy++) if (unc.has(K(x + dx, y + dy))) c++; if (c > bc) { bc = c; best = [x, y]; } }
+    if (bc < 6) break; pts.push(best); for (let dx = -5; dx <= 5; dx++) for (let dy = -3; dy <= 3; dy++) unc.delete(K(best[0] + dx, best[1] + dy)); }
+  const ord = []; let cur = [s.x, s.y]; while (pts.length) { let bi = 0, bd = 1e9; pts.forEach((p, i) => { const d = Math.abs(p[0] - cur[0]) + Math.abs(p[1] - cur[1]); if (d < bd) { bd = d; bi = i; } }); cur = pts.splice(bi, 1)[0]; ord.push(cur); }
+  return ord;
+}
+const W = S.walk = { on: true, wp: [], i: 0, path: null, clickT: null, lastPos: null, stuckSince: Date.now(), lastClick: 0, trail: [], laps: 0 };
+const screenClick = (dx, dy) => { const s = document.getElementById('screen'); const r = s.getBoundingClientRect(); const T = r.width / 15; clickAt(s, r.x + (7.5 + dx) * T, r.y + (5.5 + dy) * T); };
+S.rope = () => { press('F5'); setTimeout(() => screenClick(0, 0), 250); S.L('¡caído a la 9! rope F5'); };
+S.staffUntil = 0;
+new MutationObserver(list => { for (const r of list) { const t = (r.target && r.target.textContent) || ''; if (t.length < 200 && /there is no way|you cannot walk here/i.test(t)) { S.noway = Date.now(); return; } } }).observe(document.body, { childList: true, subtree: true, characterData: true });
+window.addEventListener('jm-alerta', e => { const k = e.detail && e.detail.kind; if (/suelo|god|antibot|nombre/.test(k)) { S.staffUntil = Date.now() + 120000; S.L('⚠ ALERTA ' + k + ' — QUIETO 2 min (sigue curando y pegando). Para seguir ya: __LF.go()'); } });
+S.go = () => { S.staffUntil = 0; S.L('sigo'); };
+const STAFF = /\b(GOD\s*Minibia|Chancellor|Gamemaster)\b/i;
+new MutationObserver(list => { for (const r of list) for (const n of r.addedNodes) { if (n.nodeType === 1 ? n.closest('#friend-window, .window.vip, [id*=friend]') : (n.parentElement && n.parentElement.closest('#friend-window, [id*=friend]'))) continue; const t = n.textContent || ''; if (/✕/.test(t)) continue; if (t.length < 400 && STAFF.test(t) && !/LADY FLOW/.test(t)) { S.staffUntil = Date.now() + 120000; S.L('⚠ STAFF: ' + t.slice(0, 80) + ' — QUIETO 2 min'); } } }).observe(document.body, { childList: true, subtree: true });
+
+/* ---------- bucles ---------- */
+function healAtk() {
+  const h = bar('health-bar'), m = bar('mana-bar'); if (!h || h.v <= 0) return;
+  const ms = mons();
+  if (ms.length && !targeted() && Date.now() > (S.noAtkUntil || 0) && cd('ATK', 1500)) { press('F1'); S.atk++; S.L('ataco (' + ms.map(e => e.name).join(', ') + ')'); }
+}
+function extras() {
+  const h = bar('health-bar'), m = bar('mana-bar'); if (!h || h.v <= 0) return; const t = Date.now();
+  const wantChase = !(L.pos && Math.max(Math.abs(L.pos.x - 33164), Math.abs(L.pos.y - 32684)) <= 2); // v1.0.5: perseguir siempre, salvo a 2 casillas o menos del agujero del centro (33164,32684)
+  const act = document.querySelector('button.chase-mode-btn.active'); const isChase = act && !/^Stand/.test(act.title);
+  if (wantChase !== isChase) { const b = document.querySelector(wantChase ? 'button.chase-mode-btn[title^="Chase"]' : 'button.chase-mode-btn[title^="Stand"]'); if (b) b.click(); }
+  const tw = targeted(); if (tw && !S.wasT) S.heat[W.i] = (S.heat[W.i] || 0) + 1; S.wasT = !!tw;
+  const w = targeted();
+  if (w) { const hb = w.querySelector('.battle-window-target-stats-bar.health'); const key = (w.querySelector('.battle-window-target-title') || {}).textContent + '|' + (hb ? hb.style.width : '');
+    if (S.tk !== key) { S.tk = key; S.tkT = t; } else if (t - S.tkT > 2500 && t - (S.last.sw || 0) > 2500) { S.last.sw = t; S.tkT = t; press('F1'); S.L('bloqueado → al más cercano'); } }
+  else S.tk = null;
+}
+function walker() {
+  if (!W.on || !L.pos) return;
+  let p = L.loc(L.pos, 3, [8]);
+  if (p.sc < 0.9) { p = L.loc(L.pos, 12, [8]); if (p.sc < 0.9) { S.L('sin posición (' + p.sc.toFixed(2) + ')'); return; } }
+  L.pos = p; const pos = p;
+  if (!W.wp.length) { W.wp = buildTour(pos); S.L('ruta: ' + W.wp.length + ' puntos'); }
+  if (!W.lastPos || W.lastPos.x !== pos.x || W.lastPos.y !== pos.y) { W.trail.push([Date.now(), pos.x, pos.y, 8]); W.stuckSince = Date.now(); try { localStorage.setItem('__ladyflow_trail', JSON.stringify(W.trail.slice(-8000))); } catch (e) {} }
+  W.lastPos = { ...pos };
+  if (Date.now() < S.staffUntil) return;
+  // v1.0.6: "There is no way" / "You cannot walk here" → no quedarse quieto: soltar la larva inalcanzable y seguir la ruta
+  if (S.noway && Date.now() - S.noway < 1500) { S.noway = 0; S.noways = (S.noways || 0) + 1;
+    if (targeted()) { press('F1'); S.noAtkUntil = Date.now() + 3000; W.monNoTgt = Date.now() - 8000; S.L('no way → suelto la larva y sigo'); }
+    else { W.i = (W.i + 1) % W.wp.length; S.L('no way → siguiente punto ' + (W.i + 1)); }
+    W.path = null; W.clickT = null; W.stuckSince = Date.now(); W.lastClick = 0; }
+  if (S.danger(pos.x, pos.y)) { let b = null, bd = 1e9; for (let dx = -6; dx <= 6; dx++) for (let dy = -4; dy <= 4; dy++) { const x = pos.x + dx, y = pos.y + dy; if (walk(x, y)) { const d = Math.abs(dx) + Math.abs(dy); if (d < bd) { bd = d; b = [dx, dy]; } } }
+    if (b && Date.now() - W.lastClick > 600) { screenClick(b[0], b[1]); W.lastClick = Date.now(); S.L('⚠ zona agujero → me aparto'); } return; }
+  if (targeted()) { W.stuckSince = Date.now(); W.path = null; W.clickT = null; W.monNoTgt = 0; return; }
+  // v1.0.4: si hay una larva en Battle, NO seguir la ruta: esperar a engancharla (F1). Solo si en 8 s no se puede atacar a ninguna, seguir andando.
+  if (mons().length) { if (!W.monNoTgt) W.monNoTgt = Date.now(); if (Date.now() - W.monNoTgt < 4000 && Date.now() > (S.noAtkUntil || 0)) { W.stuckSince = Date.now(); W.path = null; W.clickT = null; return; } }
+  else W.monNoTgt = 0;
+  const g = W.wp[W.i];
+  if (Math.max(Math.abs(g[0] - pos.x), Math.abs(g[1] - pos.y)) <= 2) {
+    const hv = S.heat[W.i] || 0; if (hv >= 3 && !W.waitT) W.waitT = Date.now() + Math.min(6000, 1000 * hv);   // donde más salen, espera un poco
+    if (W.waitT && Date.now() < W.waitT) return; W.waitT = 0;
+    W.i = (W.i + 1) % W.wp.length; if (!W.i) W.laps++;
+    // v1.0.5: desde la 2ª vuelta, los puntos donde nunca ha salido nada se saltan 2 de cada 3 vueltas
+    if (W.laps >= 1 && W.laps % 3 !== 0 && W.wp.some((_, j) => (S.heat[j] || 0) > 0)) { let g2 = 0; while (!(S.heat[W.i] || 0) && g2++ < W.wp.length) { W.i = (W.i + 1) % W.wp.length; if (!W.i) W.laps++; } }
+    W.path = null; W.clickT = null; S.L('punto ' + (W.i + 1) + '/' + W.wp.length + ' (vuelta ' + (W.laps + 1) + ')'); return; }
+  if (Date.now() - W.stuckSince > 2000) { W.path = null; W.clickT = null; W.stuckSince = Date.now(); W.stk = (W.stk || 0) + 1; if (W.stk >= 2) { W.stk = 0; W.i = (W.i + 1) % W.wp.length; S.L('atascado → punto ' + (W.i + 1)); } return; }
+  if (!W.path) W.path = path(pos, g); if (!W.path) { W.i = (W.i + 1) % W.wp.length; return; }
+  let idx = 0; for (let i = 0; i < W.path.length; i++) if (W.path[i][0] === pos.x && W.path[i][1] === pos.y) idx = i + 1;
+  W.path = W.path.slice(idx);
+  let tgt = null; for (let i = 0; i < W.path.length; i++) { const [x, y] = W.path[i]; if (Math.abs(x - pos.x) > 6 || Math.abs(y - pos.y) > 4) break; tgt = W.path[i]; if (S.danger(x, y, 3) && i >= 1) break; }
+  if (!tgt) { W.path = null; return; }
+  const ct = W.clickT, nr = ct && Math.max(Math.abs(ct[0] - pos.x), Math.abs(ct[1] - pos.y)) <= 1;
+  if (!ct || nr || Date.now() - W.lastClick > 1500) { screenClick(tgt[0] - pos.x, tgt[1] - pos.y); W.clickT = tgt; W.lastClick = Date.now(); }
+}
+function fallCheck() {
+  if (!L.pos) return; const p8 = L.loc(L.pos, 2, [8]); if (p8.sc >= 0.9) return;
+  const p9 = L.loc(L.pos, 8, [9]); if (p9.sc >= 0.9 && p9.sc > p8.sc && cd('rope', 2500)) S.rope();
+}
+async function boot() {
+  if (!document.getElementById('minimap') || !bar('health-bar')) return setTimeout(boot, 3000);
+  badge = document.createElement('div'); badge.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:2147483000;background:rgba(0,0,0,.8);color:#9f9;font:11px monospace;padding:3px 6px;border-radius:4px'; document.body.appendChild(badge);
+  await loadMap();
+  const p = L.loc(START_POS, 60, [8]); if (p.sc >= 0.9) L.pos = p; else S.L('no estoy en la cueva (planta 8) — solo cura/ataca');
+  const safe = f => () => { try { f(); } catch (e) { S.L('err ' + e.message); } };
+  const jobs = [[safe(healAtk), 200], [safe(extras), 250], [safe(walker), 150], [() => loadMap().catch(() => {}), 60000], [safe(fallCheck), 1200]].map(([f, ms]) => ({ f, ms, t: 0 }));
+  S.worker = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),50)'], { type: 'text/javascript' })));
+  S.worker.onmessage = () => { const n = Date.now(); for (const j of jobs) if (n - j.t >= j.ms) { j.t = n; j.f(); } };
+  S.L('ON v1.0.6 (knight, F1)');
+}
+boot();
+})();
