@@ -153,9 +153,9 @@ new MutationObserver(list => { for (const r of list) for (const n of r.addedNode
 /* ---------- bucles ---------- */
 function healAtk() {
   const h = bar('health-bar'), m = bar('mana-bar'); if (!h || h.v <= 0) return;
-  // v1.4.4: F1 en cuanto hay un bicho en Battle y no hay objetivo, cada 0,3 s — también con la caza PARADA (andando JM a mano). Con objetivo NO se pulsa (F1 lo quitaría).
+  // v1.4.4: F1 en cuanto hay un bicho en Battle y no hay objetivo, cada 0,5 s — también con la caza PARADA (andando JM a mano). Con objetivo NO se pulsa (F1 lo quitaría).
   const ms = mons();
-  if (ms.length && !targeted() && (S.paused || Date.now() > (S.noAtkUntil || 0)) && cd('ATK', 300)) { press('F1'); S.atk++; S.L('ataco (' + ms.map(e => e.name).join(', ') + ')'); }
+  if (ms.length && !targeted() && (S.paused || Date.now() > (S.noAtkUntil || 0)) && cd('ATK', 500)) { press('F1'); S.atk++; S.L('ataco (' + ms.map(e => e.name).join(', ') + ')'); }
 }
 function extras() {
   const h = bar('health-bar'), m = bar('mana-bar'); if (!h || h.v <= 0) return; const t = Date.now();
