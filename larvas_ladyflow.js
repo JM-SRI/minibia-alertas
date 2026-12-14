@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         LADY FLOW — LARVAS KNIGHT v1.0
 // @namespace    ladyflow
-// @version      1.3.3
-// @description  v1.3.3: Cyclopolis entera 8→11 (hasta las puertas) y vuelta, cambiando de planta cada 2 vueltas; cuadrado de orcos PROHIBIDO; nunca suelta al bicho (sin F1 de 'bloqueado' en Cyclopolis); no lurea: con bichos en Battle no sigue la ruta (espera hasta 15 s); al pasillo solo si está a 2 casillas o menos. v1.3.2: pasillos ya con 2+ bichos (cualquiera) en Battle — se mete en el pasillo y les espera sin perseguir para que le peguen 2 como mucho. v1.3.1: con la caza PARADA o fuera de zona no toca el botón de perseguir (JM jugando a mano). v1.3.0 (14-12-2026): Cyclopolis plantas 8 y 9 — da vueltas en una, cada 2 vueltas baja/sube por la escalera a la otra (si en 90 s no lo consigue, sigue en la que está); con 3+ cyclops en Battle se mete en un pasillo de 1-2 de ancho y aguanta ahí (sin perseguir) para que no le rodeen. v1.2.1: buscar la posición ya no congela la pestaña (causaba «la página no responde» y Reconnecting fuera de la cueva). v1.2.0: ZONAS — detecta sola si está en larvas (Ankrahmun) o en Cyclopolis planta 8 (ruta de Matadorr/Best Mage, sin orcos ni caracol, evita escaleras y fuego); fuera de la cueva espera y se engancha al entrar. v1.1.2: si 2 veces seguidas (en 10 s) no puede quitar vida a la larva (está en otro lado), deja de atacar 6 s y sigue la ruta para acercarse. v1.1.1: zona prohibida del agujero central a 4 casillas (con 7 la ruta se quedaba en 1 punto); si la ruta sale muy corta se rehace. v1.1.0: botón PARAR/SEGUIR caza abajo a la izquierda (la cura sigue siempre); el aviso de objeto al lado ya NO para el bot (solo staff, anti-bot y te nombran). v1.0.9: con 'Reconnecting'/'You have been reconnected' sigue andando: 60 s sin hacer caso a alertas ni al aviso de staff (el chat se repinta). v1.0.8: al apartarse, solo hacia el lado contrario al agujero (nunca cruzándolo). v1.0.7: dentro de la zona del agujero se aparta SIEMPRE (también pegando), eligiendo la casilla más lejos del agujero; si no encuentra, flecha en dirección contraria. v1.0.6: nunca quieto — con 'There is no way' suelta la larva inalcanzable 3 s y sigue la ruta (o salta al siguiente punto); espera por larvas sin enganchar 4 s (antes 8); atasco a los 2 s. v1.0.5: aprende — desde la 2ª vuelta salta 2 de cada 3 vueltas los puntos donde nunca sale nada (y donde más salen espera más); agujero del centro 33164,32684 (baja a scarabs) prohibido en 7 casillas + chase fuera a ≤2 casillas; también se evita la marca de 33153,32686. v1.0.4: con una larva en Battle no sigue la ruta, va a por ella (solo si en 8 s no puede atacar a ninguna sigue andando). v1.0.3: con cualquier alerta de la extensión Alertas JM (objeto al lado, staff, anti-bot, te nombran) se queda QUIETO 2 min (sigue curando y pegando) y luego sigue solo. v1.0.2: chase SIEMPRE puesto (también cerca de agujeros); si en 2,5 s no le quita vida (bloqueado) cambia a la más cercana. v1.0.1: la lista de amigos (Chancellor en VIP) ya no dispara el QUIETO. v1.0 (13-12-2026): copia de MAGO MALO LARVAS v1.2 para Lady Flow (knight). Ataca con F1 (más cercano), chase siempre, recorre TODA la cueva de larvas de Ankrahmun (planta 8) con el mapa guardado, evita agujeros. NO cura: la curación va aparte (extensión Minibia Curación JM: F2 fluid <100, F3 exura <150, F4 utani hur maná >85). Bucles en Worker para que siga con la ventana minimizada. Graba el recorrido en localStorage "__ladyflow_trail".
+// @version      1.3.4
+// @description  v1.3.4: en Cyclopolis usa la RUTA DE MATADORR (8→9→10→11 hasta las puertas→10→9→8) con sus escaleras, sin los puntos vacíos de sus estadísticas, sin caracol; cuadrado de orcos bien puesto (33256-33282/31651-31678). v1.3.3: Cyclopolis entera 8→11 (hasta las puertas) y vuelta, cambiando de planta cada 2 vueltas; cuadrado de orcos PROHIBIDO; nunca suelta al bicho (sin F1 de 'bloqueado' en Cyclopolis); no lurea: con bichos en Battle no sigue la ruta (espera hasta 15 s); al pasillo solo si está a 2 casillas o menos. v1.3.2: pasillos ya con 2+ bichos (cualquiera) en Battle — se mete en el pasillo y les espera sin perseguir para que le peguen 2 como mucho. v1.3.1: con la caza PARADA o fuera de zona no toca el botón de perseguir (JM jugando a mano). v1.3.0 (14-12-2026): Cyclopolis plantas 8 y 9 — da vueltas en una, cada 2 vueltas baja/sube por la escalera a la otra (si en 90 s no lo consigue, sigue en la que está); con 3+ cyclops en Battle se mete en un pasillo de 1-2 de ancho y aguanta ahí (sin perseguir) para que no le rodeen. v1.2.1: buscar la posición ya no congela la pestaña (causaba «la página no responde» y Reconnecting fuera de la cueva). v1.2.0: ZONAS — detecta sola si está en larvas (Ankrahmun) o en Cyclopolis planta 8 (ruta de Matadorr/Best Mage, sin orcos ni caracol, evita escaleras y fuego); fuera de la cueva espera y se engancha al entrar. v1.1.2: si 2 veces seguidas (en 10 s) no puede quitar vida a la larva (está en otro lado), deja de atacar 6 s y sigue la ruta para acercarse. v1.1.1: zona prohibida del agujero central a 4 casillas (con 7 la ruta se quedaba en 1 punto); si la ruta sale muy corta se rehace. v1.1.0: botón PARAR/SEGUIR caza abajo a la izquierda (la cura sigue siempre); el aviso de objeto al lado ya NO para el bot (solo staff, anti-bot y te nombran). v1.0.9: con 'Reconnecting'/'You have been reconnected' sigue andando: 60 s sin hacer caso a alertas ni al aviso de staff (el chat se repinta). v1.0.8: al apartarse, solo hacia el lado contrario al agujero (nunca cruzándolo). v1.0.7: dentro de la zona del agujero se aparta SIEMPRE (también pegando), eligiendo la casilla más lejos del agujero; si no encuentra, flecha en dirección contraria. v1.0.6: nunca quieto — con 'There is no way' suelta la larva inalcanzable 3 s y sigue la ruta (o salta al siguiente punto); espera por larvas sin enganchar 4 s (antes 8); atasco a los 2 s. v1.0.5: aprende — desde la 2ª vuelta salta 2 de cada 3 vueltas los puntos donde nunca sale nada (y donde más salen espera más); agujero del centro 33164,32684 (baja a scarabs) prohibido en 7 casillas + chase fuera a ≤2 casillas; también se evita la marca de 33153,32686. v1.0.4: con una larva en Battle no sigue la ruta, va a por ella (solo si en 8 s no puede atacar a ninguna sigue andando). v1.0.3: con cualquier alerta de la extensión Alertas JM (objeto al lado, staff, anti-bot, te nombran) se queda QUIETO 2 min (sigue curando y pegando) y luego sigue solo. v1.0.2: chase SIEMPRE puesto (también cerca de agujeros); si en 2,5 s no le quita vida (bloqueado) cambia a la más cercana. v1.0.1: la lista de amigos (Chancellor en VIP) ya no dispara el QUIETO. v1.0 (13-12-2026): copia de MAGO MALO LARVAS v1.2 para Lady Flow (knight). Ataca con F1 (más cercano), chase siempre, recorre TODA la cueva de larvas de Ankrahmun (planta 8) con el mapa guardado, evita agujeros. NO cura: la curación va aparte (extensión Minibia Curación JM: F2 fluid <100, F3 exura <150, F4 utani hur maná >85). Bucles en Worker para que siga con la ventana minimizada. Graba el recorrido en localStorage "__ladyflow_trail".
 // @match        https://minibia.com/play*
 // @run-at       document-idle
 // @grant        none
@@ -21,7 +21,7 @@ const CYC8 = [[33180,31672],[33182,31663],[33185,31662],[33195,31661],[33194,316
 const ZONES = {
   larvas:     { name: 'LARVAS', start: { x: 33153, y: 32684 }, rad: 60, z: 8, floor: [0x996633, 0x999999], holes: [[33153, 32686, 2], [33164, 32684, 4]], route: null },
   cyclopolis: { name: 'CYCLOPOLIS 8', start: { x: 33245, y: 31692 }, rad: 70, z: 8, floor: [0x999999, 0x996633, 0x666666], holes: null, route: CYC8,
-                box: [33165, 31645, 33320, 31740], cyc: true, ban: [[33219, 31600, 33330, 31656]] },   // v1.3.3: cuadrado de orcos (4 salitas, arriba) PROHIBIDO
+                box: [33165, 31645, 33320, 31740], cyc: true, ban: [[33255, 31650, 33284, 31679]] },   // v1.3.4: cuadrado de orcos (4 salitas, 33256-33282 / 31651-31678 según el script de Matadorr) PROHIBIDO
   cyclopolis9: { name: 'CYCLOPOLIS 9', start: { x: 33201, y: 31689 }, rad: 70, z: 9, floor: [0x999999, 0x996633, 0x666666], holes: null, route: null,
                 box: [33165, 31645, 33320, 31740], cyc: true },
   cyclopolis10: { name: 'CYCLOPOLIS 10', start: { x: 33250, y: 31680 }, rad: 70, z: 10, floor: [0x999999, 0x996633, 0x666666], holes: null, route: null,
@@ -29,7 +29,10 @@ const ZONES = {
   cyclopolis11: { name: 'CYCLOPOLIS 11', start: { x: 33250, y: 31680 }, rad: 70, z: 11, floor: [0x999999, 0x996633, 0x666666], holes: null, route: null,
                 box: [33165, 31620, 33330, 31760], cyc: true },
 };
-const CYC_TOP = 8, CYC_BOTTOM = 11;   // v1.3.3: toda la cueva 8 → 11 (hasta las puertas, sin cruzarlas) y vuelta
+const CYC_TOP = 8, CYC_BOTTOM = 11;
+/* v1.3.4: RUTA DE MATADORR (CYCLOPOLIS_HASTA_PUERTAS v1.8): 8 → 9 → 10 → 11 (hasta las puertas, sin cruzar) → 10 → 9 → 8, con sus escaleras.
+   Quitados los puntos que en sus 6 vueltas del 20-10-2026 daban < 2 (bichos+cadáveres) por visita, el caracol y los orcos. [x, y, z, nombre, escalera] */
+const CR = [[33185,31662,8,"8.3",0],[33195,31661,8,"8.4",0],[33211,31671,8,"8.7",0],[33218,31669,8,"8.10",0],[33231,31671,8,"8.11",0],[33258,31685,8,"8.12",0],[33271,31686,8,"8.13",0],[33273,31684,8,"8.14",0],[33289,31695,8,"8.16",0],[33242,31696,8,"8.22",0],[33251,31713,8,"8.23",0],[33251,31707,8,"8.24",0],[33255,31698,8,"8.25",0],[33272,31700,8,"8.27",0],[33269,31726,8,"8.30",0],[33221,31714,8,"8.36",0],[33251,31689,8,"8.38",0],[33232,31684,8,"8.39",0],[33215,31684,8,"8.41",0],[33210,31698,8,"8.42",0],[33245,31684,8,"8.45",0],[33251,31674,8,"8.46",0],[33237,31669,8,"8.47",0],[33180,31679,8,"bajar 8→9",1],[33197,31682,9,"9.2",0],[33201,31691,9,"9.3",0],[33214,31704,9,"9.5",0],[33242,31690,9,"9.10",0],[33284,31634,9,"bajar 9→10",1],[33277,31635,10,"10.15",0],[33264,31636,10,"10.14",0],[33261,31639,10,"10.13",0],[33262,31657,10,"10.11",0],[33238,31660,10,"10.1",0],[33249,31661,10,"10.2",0],[33261,31663,10,"10.3",0],[33275,31662,10,"10.4",0],[33276,31682,10,"10.7",0],[33279,31685,10,"10.8",0],[33254,31681,10,"bajar 10→11",1],[33256,31683,11,"11.1",0],[33318,31667,11,"11.2",0],[33311,31692,11,"11.3",0],[33337,31686,11,"11.5",0],[33335,31682,11,"11.6",0],[33309,31666,11,"11.10",0],[33315,31648,11,"11.12",0],[33272,31654,11,"11.17",0],[33271,31657,11,"11.18",0],[33269,31681,11,"11.21",0],[33252,31680,11,"11.22",0],[33254,31683,11,"subir 11→10",1],[33284,31636,10,"subir 10→9",1],[33280,31634,9,"9.13",0],[33263,31648,9,"9.16",0],[33242,31649,9,"9.18",0],[33227,31647,9,"9.19",0],[33229,31650,9,"9.20",0],[33210,31671,9,"9.25",0],[33180,31681,9,"subir 9→8",1]];   // v1.3.3: toda la cueva 8 → 11 (hasta las puertas, sin cruzarlas) y vuelta
 const ZZ = () => (ZN ? ZN.z : 8);
 let ZN = null;
 const KC = { F1: 112, F2: 113, F3: 114, F4: 115, F5: 116, F7: 118 };
@@ -111,7 +114,7 @@ function setZone(k, p) {
   ZN = ZONES[k]; FLOOR = new Set(ZN.floor); L.pos = p; S.zone = k;
   if (ZN.holes) S.HOLES = ZN.holes.map(h => h.slice());
   else { S.HOLES = []; const b = ZN.box; for (let x = b[0]; x <= b[2]; x++) for (let y = b[1]; y <= b[3]; y++) { const c = L.px(x, y, ZN.z); if (c === 0xffff00 || c === 0xff6600 || c === 0xff3300) S.HOLES.push([x, y, 1]); } }   // escaleras/agujeros (amarillo) y fuego/lava (naranja/rojo): 1 casilla de margen
-  W.wp = []; W.i = 0; W.laps = 0; W.path = null; W.st = null; S.corr = false; S.heat = {}; S.lost = 0;
+  W.wp = []; W.i = 0; W.path = null; W.st = null; S.corr = false; S.lost = 0; if (!ZN.cyc) { W.laps = 0; S.heat = {}; W.ci = undefined; }
   S.L('zona: ' + ZN.name + ' (' + p.x + ',' + p.y + ') · ' + S.HOLES.length + ' casillas prohibidas');
 }
 function findZone() { for (const k in ZONES) { const z = ZONES[k]; const p = L.loc(z.start, z.rad, [z.z]); if (p.sc >= 0.9) { setZone(k, p); return true; } } return false; }
@@ -138,7 +141,7 @@ function extras() {
   const wantChase = !S.corr && !(L.pos && S.HOLES.some(h => Math.max(Math.abs(L.pos.x - h[0]), Math.abs(L.pos.y - h[1])) <= (S.zone === 'larvas' ? 2 : 1))); // v1.0.5: perseguir siempre, salvo a 2 casillas o menos del agujero del centro (33164,32684)
   const act = document.querySelector('button.chase-mode-btn.active'); const isChase = act && !/^Stand/.test(act.title);
   if (wantChase !== isChase) { const b = document.querySelector(wantChase ? 'button.chase-mode-btn[title^="Chase"]' : 'button.chase-mode-btn[title^="Stand"]'); if (b) b.click(); }
-  const tw = targeted(); if (tw && !S.wasT) S.heat[W.i] = (S.heat[W.i] || 0) + 1; S.wasT = !!tw;
+  const tw = targeted(); if (tw && !S.wasT) { const hk = ZN && ZN.cyc && W.ci >= 0 ? CR[W.ci][3] : W.i; S.heat[hk] = (S.heat[hk] || 0) + 1; } S.wasT = !!tw;
   const w = targeted();
   if (w) { const hb = w.querySelector('.battle-window-target-stats-bar.health'); const key = (w.querySelector('.battle-window-target-title') || {}).textContent + '|' + (hb ? hb.style.width : '');
     if (S.tk !== key) { S.tk = key; S.tkT = t; } else if (S.zone === 'larvas' && t - S.tkT > 2500 && t - (S.last.sw || 0) > 2500) { S.last.sw = t; S.tkT = t; press('F1'); S.blk = (S.blk || []).filter(x => t - x < 10000); S.blk.push(t); if (S.blk.length >= 2) { S.blk = []; S.noAtkUntil = t + 6000; W.monNoTgt = 0; W.path = null; W.clickT = null; W.lastClick = 0; S.L('larvas inalcanzables → me muevo 6 s por la ruta'); } else S.L('bloqueado → al más cercano'); } }
@@ -160,13 +163,12 @@ function walker() {
   W.lastPos = { ...pos };
   if (Date.now() < S.staffUntil) return;
   if (ZN && ZN.cyc && corridor(pos)) return;
-  if (ZN && ZN.cyc && stairs(pos)) return;
   // v1.0.6: "There is no way" / "You cannot walk here" → no quedarse quieto: soltar la larva inalcanzable y seguir la ruta
   if (S.noway && Date.now() - S.noway < 1500) { S.noway = 0; S.noways = (S.noways || 0) + 1;
     if (targeted()) { press('F1'); S.noAtkUntil = Date.now() + 3000; W.monNoTgt = Date.now() - 8000; S.L('no way → suelto la larva y sigo'); }
     else { W.i = (W.i + 1) % W.wp.length; S.L('no way → siguiente punto ' + (W.i + 1)); }
     W.path = null; W.clickT = null; W.stuckSince = Date.now(); W.lastClick = 0; }
-  if (S.danger(pos.x, pos.y)) {   // v1.0.7: apartarse SIEMPRE, también pegando (antes no encontraba casilla y se quedaba clavado al lado del agujero)
+  if (S.danger(pos.x, pos.y) && !(ZN && ZN.cyc && W.ci >= 0 && CR[W.ci][4])) {   // v1.0.7 (v1.3.4: no apartarse si voy a una escalera de la ruta): apartarse SIEMPRE, también pegando (antes no encontraba casilla y se quedaba clavado al lado del agujero)
     const h = S.HOLES.map(h => [h, Math.max(Math.abs(h[0] - pos.x), Math.abs(h[1] - pos.y))]).sort((a, b) => a[1] - b[1])[0][0];
     const hd = (x, y) => Math.max(Math.abs(h[0] - x), Math.abs(h[1] - y));
     let b = null, bs = -1e9; for (let dx = -6; dx <= 6; dx++) for (let dy = -4; dy <= 4; dy++) { const x = pos.x + dx, y = pos.y + dy; if (!FLOOR.has(L.px(x, y, ZZ())) || hd(x, y) <= 1) continue; if (dx * (pos.x - h[0]) + dy * (pos.y - h[1]) <= 0) continue; /* solo hacia el lado contrario al agujero, nunca cruzándolo */ const sc = hd(x, y) * 3 - (Math.abs(dx) + Math.abs(dy)); if (sc > bs) { bs = sc; b = [dx, dy]; } }
@@ -178,6 +180,7 @@ function walker() {
   // v1.0.4: si hay una larva en Battle, NO seguir la ruta: esperar a engancharla (F1). Solo si en 8 s no se puede atacar a ninguna, seguir andando.
   if (mons().length) { if (!W.monNoTgt) W.monNoTgt = Date.now(); if (Date.now() - W.monNoTgt < (ZN && ZN.cyc ? 15000 : 4000) && Date.now() > (S.noAtkUntil || 0)) { W.stuckSince = Date.now(); W.path = null; W.clickT = null; return; } }
   else W.monNoTgt = 0;
+  if (ZN && ZN.cyc) return cycWalk(pos);
   const g = W.wp[W.i];
   if (Math.max(Math.abs(g[0] - pos.x), Math.abs(g[1] - pos.y)) <= 2) {
     const hv = S.heat[W.i] || 0; if (hv >= 3 && !W.waitT) W.waitT = Date.now() + Math.min(6000, 1000 * hv);   // donde más salen, espera un poco
@@ -231,6 +234,51 @@ function stairs(pos) {
     if (tgt) screenClick(tgt[0] - pos.x, tgt[1] - pos.y); }
   return true;
 }
+function stepTo(pos, goal, freeR) {   // anda hacia goal; freeR: radio alrededor de goal donde se permiten casillas 'prohibidas' (escaleras)
+  if (Date.now() - W.lastClick < 650) return;
+  const SH = S.HOLES; if (freeR) S.HOLES = SH.filter(h => Math.max(Math.abs(h[0] - goal[0]), Math.abs(h[1] - goal[1])) > freeR);
+  let pp = null; try { pp = path(pos, goal); } finally { S.HOLES = SH; }
+  if (!pp) return false;
+  let tgt = null; for (const q of pp) { if (Math.abs(q[0] - pos.x) > 6 || Math.abs(q[1] - pos.y) > 4) break; tgt = q; }
+  if (tgt) { screenClick(tgt[0] - pos.x, tgt[1] - pos.y); W.lastClick = Date.now(); }
+  return true;
+}
+function cycWalk(pos) {
+  if (!(W.ci >= 0)) { let bi = 0, bd = 1e9; CR.forEach((w, i) => { if (w[2] !== ZN.z) return; const d = Math.abs(w[0] - pos.x) + Math.abs(w[1] - pos.y); if (d < bd) { bd = d; bi = i; } }); W.ci = bi; S.L('ruta Matadorr: empiezo en ' + CR[bi][3]); }
+  let w = CR[W.ci];
+  if (w[2] !== ZN.z) {   // he cambiado de planta: sigo por el siguiente punto de esta planta
+    for (let k = 1; k <= CR.length; k++) { const j = (W.ci + k) % CR.length; if (CR[j][2] === ZN.z) { W.ci = j; break; } }
+    w = CR[W.ci]; W.stT = 0; S.L('planta ' + ZN.z + ' → ' + w[3]);
+  }
+  const d = Math.max(Math.abs(w[0] - pos.x), Math.abs(w[1] - pos.y));
+  if (w[4]) {   // escalera
+    if (!W.stT) W.stT = Date.now();
+    if (Date.now() - W.stT > 180000) { S.L('escalera ' + w[3] + ': 3 min sin cambiar de planta → sigo la ruta en esta planta'); W.ci = (W.ci + 1) % CR.length; W.stT = 0; return; }
+    if (d <= 1) {
+      if (cd('stair', 1100)) {
+        const tries = (W.stTries = (W.stTries || 0) + 1);
+        if (d === 1 || tries % 4 !== 0) { screenClick(w[0] - pos.x, w[1] - pos.y); S.L(w[3] + ': piso la escalera'); }
+        else {   // no entra: me pongo en otra casilla de alrededor y vuelvo a probar
+          const alt = DIRS.map(([ax, ay]) => [w[0] + ax, w[1] + ay]).filter(q => FLOOR.has(L.px(q[0], q[1], ZN.z)) && (q[0] !== pos.x || q[1] !== pos.y));
+          const q = alt[tries % Math.max(1, alt.length)]; if (q) { screenClick(q[0] - pos.x, q[1] - pos.y); S.L(w[3] + ': pruebo desde otra casilla'); }
+        }
+      }
+      return;
+    }
+    W.stTries = 0;
+    if (stepTo(pos, [w[0], w[1]], 2) === false) { const n = DIRS.map(([ax, ay]) => [w[0] + ax, w[1] + ay]).find(q => FLOOR.has(L.px(q[0], q[1], ZN.z))); if (n) stepTo(pos, n, 2); }
+    return;
+  }
+  W.stT = 0;
+  if (d <= 2) {
+    const hv = S.heat[w[3]] || 0; if (hv >= 3 && !W.waitT) W.waitT = Date.now() + Math.min(5000, 1000 * hv);
+    if (W.waitT && Date.now() < W.waitT) return; W.waitT = 0;
+    W.ci = (W.ci + 1) % CR.length; if (!W.ci) W.laps++;
+    S.L('→ ' + CR[W.ci][3] + ' (vuelta ' + (W.laps + 1) + ')'); return;
+  }
+  if (Date.now() - W.stuckSince > 6000) { W.stuckSince = Date.now(); W.ci = (W.ci + 1) % CR.length; S.L('atascado → salto a ' + CR[W.ci][3]); return; }
+  if (stepTo(pos, [w[0], w[1]]) === false) { W.ci = (W.ci + 1) % CR.length; S.L('sin camino → salto a ' + CR[W.ci][3]); }
+}
 function fallCheck() {
   if (!L.pos || S.zone !== 'larvas') return; const p8 = L.loc(L.pos, 2, [8]); if (p8.sc >= 0.9) return;
   const p9 = L.loc(L.pos, 8, [9]); if (p9.sc >= 0.9 && p9.sc > p8.sc && cd('rope', 2500)) S.rope();
@@ -252,7 +300,7 @@ async function boot() {
   const jobs = [[safe(healAtk), 200], [safe(extras), 250], [safe(walker), 150], [() => loadMap().catch(() => {}), 60000], [safe(fallCheck), 1200], [safe(() => { if (!L.pos) findZone(); }), 8000]].map(([f, ms]) => ({ f, ms, t: 0 }));
   S.worker = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),50)'], { type: 'text/javascript' })));
   S.worker.onmessage = () => { const n = Date.now(); for (const j of jobs) if (n - j.t >= j.ms) { j.t = n; j.f(); } };
-  S.L('ON v1.3.3 (knight, F1)');
+  S.L('ON v1.3.4 (knight, F1)');
 }
 boot();
 })();
