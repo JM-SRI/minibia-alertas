@@ -105,6 +105,8 @@ function walker() {
   if (p.sc < 0.9) { p = L.loc(L.pos, 12, [8]); if (p.sc < 0.9) { S.L('sin posición (' + p.sc.toFixed(2) + ')'); return; } }
   L.pos = p; const pos = p;
   if (!W.wp.length) { W.wp = buildTour(pos); S.L('ruta: ' + W.wp.length + ' puntos'); }
+  if (!W.wp.length) { W.wp = []; return; }   // v1.0.8: dentro de la zona del agujero no hay ruta; se reconstruye al salir
+  if (!(W.i >= 0 && W.i < W.wp.length)) W.i = 0;
   if (!W.lastPos || W.lastPos.x !== pos.x || W.lastPos.y !== pos.y) { W.trail.push([Date.now(), pos.x, pos.y, 8]); W.stuckSince = Date.now(); try { localStorage.setItem('__ladyflow_trail', JSON.stringify(W.trail.slice(-8000))); } catch (e) {} }
   W.lastPos = { ...pos };
   if (Date.now() < S.staffUntil) return;
