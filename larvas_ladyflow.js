@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         LADY FLOW — LARVAS KNIGHT v1.0
 // @namespace    ladyflow
-// @version      1.0.9
-// @description  v1.0.9: con 'Reconnecting'/'You have been reconnected' sigue andando: 60 s sin hacer caso a alertas ni al aviso de staff (el chat se repinta). v1.0.8: al apartarse, solo hacia el lado contrario al agujero (nunca cruzándolo). v1.0.7: dentro de la zona del agujero se aparta SIEMPRE (también pegando), eligiendo la casilla más lejos del agujero; si no encuentra, flecha en dirección contraria. v1.0.6: nunca quieto — con 'There is no way' suelta la larva inalcanzable 3 s y sigue la ruta (o salta al siguiente punto); espera por larvas sin enganchar 4 s (antes 8); atasco a los 2 s. v1.0.5: aprende — desde la 2ª vuelta salta 2 de cada 3 vueltas los puntos donde nunca sale nada (y donde más salen espera más); agujero del centro 33164,32684 (baja a scarabs) prohibido en 7 casillas + chase fuera a ≤2 casillas; también se evita la marca de 33153,32686. v1.0.4: con una larva en Battle no sigue la ruta, va a por ella (solo si en 8 s no puede atacar a ninguna sigue andando). v1.0.3: con cualquier alerta de la extensión Alertas JM (objeto al lado, staff, anti-bot, te nombran) se queda QUIETO 2 min (sigue curando y pegando) y luego sigue solo. v1.0.2: chase SIEMPRE puesto (también cerca de agujeros); si en 2,5 s no le quita vida (bloqueado) cambia a la más cercana. v1.0.1: la lista de amigos (Chancellor en VIP) ya no dispara el QUIETO. v1.0 (13-12-2026): copia de MAGO MALO LARVAS v1.2 para Lady Flow (knight). Ataca con F1 (más cercano), chase siempre, recorre TODA la cueva de larvas de Ankrahmun (planta 8) con el mapa guardado, evita agujeros. NO cura: la curación va aparte (extensión Minibia Curación JM: F2 fluid <100, F3 exura <150, F4 utani hur maná >85). Bucles en Worker para que siga con la ventana minimizada. Graba el recorrido en localStorage "__ladyflow_trail".
+// @version      1.1.0
+// @description  v1.1.0: botón PARAR/SEGUIR caza abajo a la izquierda (la cura sigue siempre); el aviso de objeto al lado ya NO para el bot (solo staff, anti-bot y te nombran). v1.0.9: con 'Reconnecting'/'You have been reconnected' sigue andando: 60 s sin hacer caso a alertas ni al aviso de staff (el chat se repinta). v1.0.8: al apartarse, solo hacia el lado contrario al agujero (nunca cruzándolo). v1.0.7: dentro de la zona del agujero se aparta SIEMPRE (también pegando), eligiendo la casilla más lejos del agujero; si no encuentra, flecha en dirección contraria. v1.0.6: nunca quieto — con 'There is no way' suelta la larva inalcanzable 3 s y sigue la ruta (o salta al siguiente punto); espera por larvas sin enganchar 4 s (antes 8); atasco a los 2 s. v1.0.5: aprende — desde la 2ª vuelta salta 2 de cada 3 vueltas los puntos donde nunca sale nada (y donde más salen espera más); agujero del centro 33164,32684 (baja a scarabs) prohibido en 7 casillas + chase fuera a ≤2 casillas; también se evita la marca de 33153,32686. v1.0.4: con una larva en Battle no sigue la ruta, va a por ella (solo si en 8 s no puede atacar a ninguna sigue andando). v1.0.3: con cualquier alerta de la extensión Alertas JM (objeto al lado, staff, anti-bot, te nombran) se queda QUIETO 2 min (sigue curando y pegando) y luego sigue solo. v1.0.2: chase SIEMPRE puesto (también cerca de agujeros); si en 2,5 s no le quita vida (bloqueado) cambia a la más cercana. v1.0.1: la lista de amigos (Chancellor en VIP) ya no dispara el QUIETO. v1.0 (13-12-2026): copia de MAGO MALO LARVAS v1.2 para Lady Flow (knight). Ataca con F1 (más cercano), chase siempre, recorre TODA la cueva de larvas de Ankrahmun (planta 8) con el mapa guardado, evita agujeros. NO cura: la curación va aparte (extensión Minibia Curación JM: F2 fluid <100, F3 exura <150, F4 utani hur maná >85). Bucles en Worker para que siga con la ventana minimizada. Graba el recorrido en localStorage "__ladyflow_trail".
 // @match        https://minibia.com/play*
 // @run-at       document-idle
 // @grant        none
@@ -36,7 +36,7 @@ if (window.__LF && window.__LF.stop) { try { window.__LF.stop(); } catch (e) {} 
 const S = window.__LF = {
   EX: 210, UH: 120, heat: {}, UTANI_MANA: 470, log: [], last: {}, atk: 0, ex: 0, uh: 0, ut: 0,
   L(m) { this.log.push(new Date().toLocaleTimeString('es-ES') + ' ' + m); if (this.log.length > 2000) this.log.shift(); if (badge) badge.textContent = 'LADY FLOW: ' + m; },
-  stop() { if (this.worker) this.worker.terminate(); if (badge) badge.remove(); }
+  stop() { if (this.worker) this.worker.terminate(); if (badge) badge.remove(); if (this.btn) this.btn.remove(); }
 };
 const cd = (k, ms) => { const t = Date.now(); if (t - (S.last[k] || 0) < ms) return false; S.last[k] = t; return true; };
 
@@ -77,7 +77,7 @@ const screenClick = (dx, dy) => { const s = document.getElementById('screen'); c
 S.rope = () => { press('F5'); setTimeout(() => screenClick(0, 0), 250); S.L('¡caído a la 9! rope F5'); };
 S.staffUntil = 0;
 new MutationObserver(list => { for (const r of list) { const t = [r.target, ...r.addedNodes].map(n => (n && n.textContent) || '').find(x => x.length < 200 && /reconnecting|reconnected|there is no way|you cannot walk here/i.test(x)) || ''; if (t.length < 200 && /reconnecting|you have been reconnected/i.test(t)) { if (Date.now() > (S.reconUntil || 0) - 50000) S.L('reconectando → sigo andando'); S.reconUntil = Date.now() + 60000; S.staffUntil = 0; } if (t.length < 200 && /there is no way|you cannot walk here/i.test(t)) { S.noway = Date.now(); return; } } }).observe(document.body, { childList: true, subtree: true, characterData: true });
-window.addEventListener('jm-alerta', e => { const k = e.detail && e.detail.kind; if ((Date.now() < (S.reconUntil || 0) || Date.now() < (window.__jmQuietUntil || 0)) && k !== 'antibot') return; if (/suelo|god|antibot|nombre/.test(k)) { S.staffUntil = Date.now() + 120000; S.L('⚠ ALERTA ' + k + ' — QUIETO 2 min (sigue curando y pegando). Para seguir ya: __LF.go()'); } });
+window.addEventListener('jm-alerta', e => { const k = e.detail && e.detail.kind; if ((Date.now() < (S.reconUntil || 0) || Date.now() < (window.__jmQuietUntil || 0)) && k !== 'antibot') return; if (/god|antibot|nombre/.test(k)) { S.staffUntil = Date.now() + 120000; S.L('⚠ ALERTA ' + k + ' — QUIETO 2 min (sigue curando y pegando). Para seguir ya: __LF.go()'); } });
 S.go = () => { S.staffUntil = 0; S.L('sigo'); };
 const STAFF = /\b(GOD\s*Minibia|Chancellor|Gamemaster)\b/i;
 new MutationObserver(list => { for (const r of list) for (const n of r.addedNodes) { if (n.nodeType === 1 ? n.closest('#friend-window, .window.vip, [id*=friend]') : (n.parentElement && n.parentElement.closest('#friend-window, [id*=friend]'))) continue; const t = n.textContent || ''; if (/✕/.test(t)) continue; if (Date.now() < (S.reconUntil || 0)) continue; if (t.length < 400 && STAFF.test(t) && !/LADY FLOW/.test(t)) { S.staffUntil = Date.now() + 120000; S.L('⚠ STAFF: ' + t.slice(0, 80) + ' — QUIETO 2 min'); } } }).observe(document.body, { childList: true, subtree: true });
@@ -85,6 +85,7 @@ new MutationObserver(list => { for (const r of list) for (const n of r.addedNode
 /* ---------- bucles ---------- */
 function healAtk() {
   const h = bar('health-bar'), m = bar('mana-bar'); if (!h || h.v <= 0) return;
+  if (S.paused) return;
   const ms = mons();
   if (ms.length && !targeted() && Date.now() > (S.noAtkUntil || 0) && cd('ATK', 1500)) { press('F1'); S.atk++; S.L('ataco (' + ms.map(e => e.name).join(', ') + ')'); }
 }
@@ -100,7 +101,7 @@ function extras() {
   else S.tk = null;
 }
 function walker() {
-  if (!W.on || !L.pos) return;
+  if (!W.on || !L.pos || S.paused) return;
   let p = L.loc(L.pos, 3, [8]);
   if (p.sc < 0.9) { p = L.loc(L.pos, 12, [8]); if (p.sc < 0.9) { S.L('sin posición (' + p.sc.toFixed(2) + ')'); return; } }
   L.pos = p; const pos = p;
@@ -151,13 +152,21 @@ function fallCheck() {
 async function boot() {
   if (!document.getElementById('minimap') || !bar('health-bar')) return setTimeout(boot, 3000);
   badge = document.createElement('div'); badge.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:2147483000;background:rgba(0,0,0,.8);color:#9f9;font:11px monospace;padding:3px 6px;border-radius:4px'; document.body.appendChild(badge);
+  // v1.1.0: botón PARAR / SEGUIR caza (la cura sigue siempre). Recuerda el estado aunque recargues.
+  try { S.paused = localStorage.getItem('__ladyflow_paused') === '1'; } catch (e) {}
+  S.btn = document.createElement('button');
+  S.btn.style.cssText = 'position:fixed;left:6px;bottom:28px;z-index:2147483000;font:bold 12px system-ui,sans-serif;padding:4px 10px;border-radius:6px;border:2px solid #fff;color:#fff;cursor:pointer';
+  const paint = () => { S.btn.textContent = S.paused ? '▶ SEGUIR CAZA' : '⏸ PARAR CAZA'; S.btn.style.background = S.paused ? '#1a7f1a' : '#a01818'; };
+  S.setPaused = v => { S.paused = v; try { localStorage.setItem('__ladyflow_paused', v ? '1' : '0'); } catch (e) {} if (v && targeted()) press('F1'); if (!v) S.staffUntil = 0; paint(); S.L(v ? 'CAZA PARADA (la cura sigue)' : 'CAZA EN MARCHA'); };
+  S.btn.onclick = e => { e.stopPropagation(); S.setPaused(!S.paused); };
+  paint(); document.body.appendChild(S.btn);
   await loadMap();
   const p = L.loc(START_POS, 60, [8]); if (p.sc >= 0.9) L.pos = p; else S.L('no estoy en la cueva (planta 8) — solo cura/ataca');
   const safe = f => () => { try { f(); } catch (e) { S.L('err ' + e.message); } };
   const jobs = [[safe(healAtk), 200], [safe(extras), 250], [safe(walker), 150], [() => loadMap().catch(() => {}), 60000], [safe(fallCheck), 1200]].map(([f, ms]) => ({ f, ms, t: 0 }));
   S.worker = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),50)'], { type: 'text/javascript' })));
   S.worker.onmessage = () => { const n = Date.now(); for (const j of jobs) if (n - j.t >= j.ms) { j.t = n; j.f(); } };
-  S.L('ON v1.0.9 (knight, F1)');
+  S.L('ON v1.1.0 (knight, F1)');
 }
 boot();
 })();
