@@ -2,7 +2,7 @@
 // Solo MIRA lo que se ve en pantalla y PITA. No toca el juego, no pulsa nada, no contesta a nadie.
 // Pita cada 2 s hasta que JM cierra el cartel rojo (abajo a la izquierda).
 (() => {
-  const VER = '2.0.2';
+  const VER = '2.0.4';
   if (window.__jmAlertas && window.__jmAlertas.stop) { try { window.__jmAlertas.stop(); } catch (e) {} }   // versión vieja fuera
   const IV = [], OBS = [];
   const every = (f, ms) => { const i = setInterval(f, ms); IV.push(i); return i; };
@@ -64,6 +64,7 @@
   const lastBy = {};
   function fire(kind, why, dedupMs = 12000) {
     if (kind !== 'prueba' && !cfg[kind]) return;
+    if (kind !== 'antibot' && kind !== 'prueba' && now() < (window.__jmQuietUntil || 0)) return;   // 60 s tras reconectar: ni un aviso (se repinta el chat)
     const key = kind + '|' + why.slice(0, 80);
     if (lastBy[key] && now() - lastBy[key] < dedupMs) return; lastBy[key] = now();
     // OJO: el cartel no puede llevar palabras que el bot de caza (mv2) vigila (anti-bot, objeto, GOD, su nombre...): se paraba
@@ -89,7 +90,8 @@
   function check(raw) {
     const t = String(raw || '').trim();
     if (!t || t.length > 300) return;
-    if (/inmovilla|clic para quitar|posible control/i.test(t)) return;   // carteles (los míos o los del bot de caza)
+    if (/inmovilla|clic para quitar|posible control/i.test(t)) return;
+    if (/reconnecting|you have been reconnected|MOTD:/i.test(t)) { window.__jmQuietUntil = now() + 60000; return; }   // carteles (los míos o los del bot de caza)
     if (SELF_LINE.test(t)) {                                       // lo que dice él (o el bot por él)
       const said = (t.match(/\b(?:says|whispers|yells)\s*:\s*(.*)$/i) || [])[1];
       if (said && !SPELL.test(said.trim())) lastOwnChat = now();   // hablando con un NPC (hi, trade, travel…): su respuesta no es alerta
@@ -99,6 +101,8 @@
     const sp = speakerOf(t);
     if (STAFF.test(t) && (sp ? STAFF.test(sp.name) : /says|whispers|yells/i.test(t))) { fire('god', t); return; }
     if (sp && (inList(sp.name, FRIENDS) || inList(sp.name, NPCS))) return;
+    if (sp && !sp.player && /\{[a-z ]+\}|welcome on board|ask (me )?about/i.test(t)) return;   // NPC (barqueros, Captain …): palabras entre llaves
+    { const hm = t.match(/^\s*(\d{1,2}):(\d{2})/); if (hm) { const d = new Date(), m = d.getHours() * 60 + d.getMinutes(), lm = +hm[1] * 60 + +hm[2]; if (((m - lm) + 1440) % 1440 > 2) return; } }   // líneas viejas que se repintan al reconectar
     if (sp && sp.player) return;                                   // jugadores normales: nada
     if (now() - lastOwnChat < 30000) return;                       // respuesta de un NPC al que acaba de hablar
     const body = sp ? t.slice(t.indexOf(':') + 1) : t;
