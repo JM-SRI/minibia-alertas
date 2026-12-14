@@ -2,7 +2,7 @@
 // Solo MIRA lo que se ve en pantalla y PITA. No toca el juego, no pulsa nada, no contesta a nadie.
 // Pita cada 2 s hasta que JM cierra el cartel rojo (abajo a la izquierda).
 (() => {
-  const VER = '2.0.5';
+  const VER = '2.0.6';
   if (window.__jmAlertas && window.__jmAlertas.stop) { try { window.__jmAlertas.stop(); } catch (e) {} }   // versión vieja fuera
   const IV = [], OBS = [];
   const every = (f, ms) => { const i = setInterval(f, ms); IV.push(i); return i; };
@@ -182,6 +182,7 @@
   function sueloTick() {
     try {
       if (!inGame()) { S.hist = []; return; }
+      { const cn = document.querySelector('.character-select-row.selected .character-select-name'); if (cn && /^\s*Lady Flow\s*$/i.test(cn.textContent)) { S.hist = []; return; } }   // v2.0.6: en larvas da falsos (cuerpos/sangre): sin aviso de objeto para Lady Flow
       const sc = document.getElementById('screen'); if (!sc || !sc.width) return;
       if (!S.c) { S.c = document.createElement('canvas'); S.cx = S.c.getContext('2d', { willReadFrequently: true }); }
       const T = sc.width / 15, W = Math.round(T * 5);
