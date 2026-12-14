@@ -2,14 +2,14 @@
 // Solo cura: lee la vida y el maná de las barras y pulsa la hotkey. No anda, no ataca.
 // Funciona aunque la ventana esté minimizada (temporizador en un Worker).
 (() => {
-  const VER = '1.1.0';
+  const VER = '1.2.0';
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   /* ---------- CONFIG POR PERSONAJE (solo cura a los que estén aquí) ---------- */
   const CHARS = {
     'Lady Flow': {
-      fluid: { key: 'F2', hpBelow: 100 },   // life fluid con vida < 100
-      exura: { key: 'F3', hpBelow: 150, manaFrom: 20 }, // exura solo con vida < 150
+      fluid: { key: 'F2', hpBelow: 400 },   // life fluid con vida < 400 (14-12-2026; el panel puede cambiarlo)
+      exura: { key: 'F3', hpBelow: 430, manaFrom: 20, manaFull: 170 }, // exura con vida < 430, y también siempre que el maná llegue a 170
       utani: { key: 'F4', manaAbove: 85 },  // utani hur siempre que el maná pase de 85
     },
   };
@@ -39,9 +39,9 @@
       const t = Date.now();
       if (c.fluid && h.v < c.fluid.hpBelow) {
         if (t - (S.last.fluid || 0) > 1000) { S.last.fluid = t; press(c.fluid.key); S.n.fluid++; }
-        return;                                    // con la vida baja, primero el fluid
+        // v1.2.0: el fluid y el exura van a la vez (no se tapan: uno es objeto y otro hechizo)
       }
-      if (c.exura && m && h.v < c.exura.hpBelow && m.v >= c.exura.manaFrom) {
+      if (c.exura && m && ((h.v < c.exura.hpBelow && m.v >= c.exura.manaFrom) || (c.exura.manaFull && m.v >= c.exura.manaFull))) {
         if (t - (S.last.exura || 0) > 1000) { S.last.exura = t; press(c.exura.key); S.n.exura++; }
         return;                                    // con la vida por debajo, primero el exura
       }
