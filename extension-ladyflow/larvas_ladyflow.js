@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         LADY FLOW — LARVAS KNIGHT v1.0
 // @namespace    ladyflow
-// @version      1.2.0
-// @description  v1.2.0: ZONAS — detecta sola si está en larvas (Ankrahmun) o en Cyclopolis planta 8 (ruta de Matadorr/Best Mage, sin orcos ni caracol, evita escaleras y fuego); fuera de la cueva espera y se engancha al entrar. v1.1.2: si 2 veces seguidas (en 10 s) no puede quitar vida a la larva (está en otro lado), deja de atacar 6 s y sigue la ruta para acercarse. v1.1.1: zona prohibida del agujero central a 4 casillas (con 7 la ruta se quedaba en 1 punto); si la ruta sale muy corta se rehace. v1.1.0: botón PARAR/SEGUIR caza abajo a la izquierda (la cura sigue siempre); el aviso de objeto al lado ya NO para el bot (solo staff, anti-bot y te nombran). v1.0.9: con 'Reconnecting'/'You have been reconnected' sigue andando: 60 s sin hacer caso a alertas ni al aviso de staff (el chat se repinta). v1.0.8: al apartarse, solo hacia el lado contrario al agujero (nunca cruzándolo). v1.0.7: dentro de la zona del agujero se aparta SIEMPRE (también pegando), eligiendo la casilla más lejos del agujero; si no encuentra, flecha en dirección contraria. v1.0.6: nunca quieto — con 'There is no way' suelta la larva inalcanzable 3 s y sigue la ruta (o salta al siguiente punto); espera por larvas sin enganchar 4 s (antes 8); atasco a los 2 s. v1.0.5: aprende — desde la 2ª vuelta salta 2 de cada 3 vueltas los puntos donde nunca sale nada (y donde más salen espera más); agujero del centro 33164,32684 (baja a scarabs) prohibido en 7 casillas + chase fuera a ≤2 casillas; también se evita la marca de 33153,32686. v1.0.4: con una larva en Battle no sigue la ruta, va a por ella (solo si en 8 s no puede atacar a ninguna sigue andando). v1.0.3: con cualquier alerta de la extensión Alertas JM (objeto al lado, staff, anti-bot, te nombran) se queda QUIETO 2 min (sigue curando y pegando) y luego sigue solo. v1.0.2: chase SIEMPRE puesto (también cerca de agujeros); si en 2,5 s no le quita vida (bloqueado) cambia a la más cercana. v1.0.1: la lista de amigos (Chancellor en VIP) ya no dispara el QUIETO. v1.0 (13-12-2026): copia de MAGO MALO LARVAS v1.2 para Lady Flow (knight). Ataca con F1 (más cercano), chase siempre, recorre TODA la cueva de larvas de Ankrahmun (planta 8) con el mapa guardado, evita agujeros. NO cura: la curación va aparte (extensión Minibia Curación JM: F2 fluid <100, F3 exura <150, F4 utani hur maná >85). Bucles en Worker para que siga con la ventana minimizada. Graba el recorrido en localStorage "__ladyflow_trail".
+// @version      1.2.1
+// @description  v1.2.1: buscar la posición ya no congela la pestaña (causaba «la página no responde» y Reconnecting fuera de la cueva). v1.2.0: ZONAS — detecta sola si está en larvas (Ankrahmun) o en Cyclopolis planta 8 (ruta de Matadorr/Best Mage, sin orcos ni caracol, evita escaleras y fuego); fuera de la cueva espera y se engancha al entrar. v1.1.2: si 2 veces seguidas (en 10 s) no puede quitar vida a la larva (está en otro lado), deja de atacar 6 s y sigue la ruta para acercarse. v1.1.1: zona prohibida del agujero central a 4 casillas (con 7 la ruta se quedaba en 1 punto); si la ruta sale muy corta se rehace. v1.1.0: botón PARAR/SEGUIR caza abajo a la izquierda (la cura sigue siempre); el aviso de objeto al lado ya NO para el bot (solo staff, anti-bot y te nombran). v1.0.9: con 'Reconnecting'/'You have been reconnected' sigue andando: 60 s sin hacer caso a alertas ni al aviso de staff (el chat se repinta). v1.0.8: al apartarse, solo hacia el lado contrario al agujero (nunca cruzándolo). v1.0.7: dentro de la zona del agujero se aparta SIEMPRE (también pegando), eligiendo la casilla más lejos del agujero; si no encuentra, flecha en dirección contraria. v1.0.6: nunca quieto — con 'There is no way' suelta la larva inalcanzable 3 s y sigue la ruta (o salta al siguiente punto); espera por larvas sin enganchar 4 s (antes 8); atasco a los 2 s. v1.0.5: aprende — desde la 2ª vuelta salta 2 de cada 3 vueltas los puntos donde nunca sale nada (y donde más salen espera más); agujero del centro 33164,32684 (baja a scarabs) prohibido en 7 casillas + chase fuera a ≤2 casillas; también se evita la marca de 33153,32686. v1.0.4: con una larva en Battle no sigue la ruta, va a por ella (solo si en 8 s no puede atacar a ninguna sigue andando). v1.0.3: con cualquier alerta de la extensión Alertas JM (objeto al lado, staff, anti-bot, te nombran) se queda QUIETO 2 min (sigue curando y pegando) y luego sigue solo. v1.0.2: chase SIEMPRE puesto (también cerca de agujeros); si en 2,5 s no le quita vida (bloqueado) cambia a la más cercana. v1.0.1: la lista de amigos (Chancellor en VIP) ya no dispara el QUIETO. v1.0 (13-12-2026): copia de MAGO MALO LARVAS v1.2 para Lady Flow (knight). Ataca con F1 (más cercano), chase siempre, recorre TODA la cueva de larvas de Ankrahmun (planta 8) con el mapa guardado, evita agujeros. NO cura: la curación va aparte (extensión Minibia Curación JM: F2 fluid <100, F3 exura <150, F4 utani hur maná >85). Bucles en Worker para que siga con la ventana minimizada. Graba el recorrido en localStorage "__ladyflow_trail".
 // @match        https://minibia.com/play*
 // @run-at       document-idle
 // @grant        none
@@ -59,7 +59,25 @@ async function loadMap() {
 L.px = (x, y, z) => { const d = L.map.get(Math.floor(x / 128) + '.' + Math.floor(y / 128) + '.' + z); if (!d) return -1; const i = ((y % 128) * 128 + (x % 128)) * 4; return (d.data[i] << 16) | (d.data[i + 1] << 8) | d.data[i + 2]; };
 const cv = document.createElement('canvas'); cv.width = 160; cv.height = 160; const cx = cv.getContext('2d', { willReadFrequently: true });
 L.samp = () => { cx.drawImage(document.getElementById('minimap'), 0, 0); const d = cx.getImageData(0, 0, 160, 160).data; const o = []; for (let v = 0; v < 160; v += 2) for (let u = 0; u < 160; u += 2) { const i = (v * 160 + u) * 4; if (d[i + 3] < 255) continue; const a = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2]; if (!a || a === 0xff0000 || a === 0xffff00) continue; o.push([u - 80, v - 80, a]); } return o; };
-L.loc = (p0, rad, zs) => { const Sm = L.samp(); let b = { sc: -1 }; for (const z of zs) for (let x = p0.x - rad; x <= p0.x + rad; x++) for (let y = p0.y - rad; y <= p0.y + rad; y++) { let ok = 0, n = 0; for (const [du, dv, a] of Sm) { const q = L.px(x + du, y + dv, z); if (q <= 0) continue; n++; if (q === a) ok++; } const sc = n > 50 ? ok / n : 0; if (sc > b.sc) b = { x, y, z, sc, n }; } return b; };
+// v1.2.1: mismo resultado que antes sin congelar la pestaña. El trozo de mapa se copia una vez a una matriz y cada casilla se descarta en cuanto ya no puede llegar al 90 %.
+L.zona = (x0, y0, w, h, z) => {
+  const o = new Int32Array(w * h).fill(-1);
+  for (let cy = Math.floor(y0 / 128); cy * 128 < y0 + h; cy++) for (let cx = Math.floor(x0 / 128); cx * 128 < x0 + w; cx++) {
+    const c = L.map.get(cx + '.' + cy + '.' + z); if (!c) continue; const d = c.data;
+    const xa = Math.max(x0, cx * 128), xb = Math.min(x0 + w, cx * 128 + 128), ya = Math.max(y0, cy * 128), yb = Math.min(y0 + h, cy * 128 + 128);
+    for (let y = ya; y < yb; y++) { let i = ((y - cy * 128) * 128 + xa - cx * 128) * 4, j = (y - y0) * w + xa - x0; for (let x = xa; x < xb; x++, i += 4, j++) o[j] = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2]; }
+  }
+  return o;
+};
+L.loc = (p0, rad, zs) => {
+  const Sm = L.samp(), m = Sm.length, w = 2 * rad + 161, off = new Int32Array(m), col = new Int32Array(m), tope = m * 0.1 + 1e-6; let b = { sc: -1 };
+  for (let i = 0; i < m; i++) { const [du, dv, a] = Sm[i]; off[i] = (dv + 80) * w + du + 80; col[i] = a; }
+  for (const z of zs) { const M = L.zona(p0.x - rad - 80, p0.y - rad - 80, w, w, z);
+    for (let ix = 0; ix <= 2 * rad; ix++) for (let iy = 0; iy <= 2 * rad; iy++) { const base = iy * w + ix; let ok = 0, mal = 0;
+      for (let i = 0; i < m; i++) { const q = M[base + off[i]]; if (q <= 0) continue; if (q === col[i]) ok++; else if (++mal > tope) break; }
+      const n = ok + mal, sc = n > 50 ? ok / n : 0; if (sc > b.sc) b = { x: p0.x - rad + ix, y: p0.y - rad + iy, z, sc, n }; } }
+  return b;
+};
 
 /* ---------- recorrido de toda la cueva (v1.2: puntos que cubren TODA la zona alcanzable, sin pisar agujeros) ---------- */
 S.HOLES = [];   // v1.1.1: radio 4 (con 7 la parte este de la cueva quedaba aislada y la ruta salía de 1 punto)   // agujeros amarillos [x,y,radio prohibido]; el de arriba-dcha ni asomarse
@@ -187,7 +205,7 @@ async function boot() {
   const jobs = [[safe(healAtk), 200], [safe(extras), 250], [safe(walker), 150], [() => loadMap().catch(() => {}), 60000], [safe(fallCheck), 1200], [safe(() => { if (!L.pos) findZone(); }), 8000]].map(([f, ms]) => ({ f, ms, t: 0 }));
   S.worker = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),50)'], { type: 'text/javascript' })));
   S.worker.onmessage = () => { const n = Date.now(); for (const j of jobs) if (n - j.t >= j.ms) { j.t = n; j.f(); } };
-  S.L('ON v1.2.0 (knight, F1)');
+  S.L('ON v1.2.1 (knight, F1)');
 }
 boot();
 })();
