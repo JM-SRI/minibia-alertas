@@ -317,6 +317,8 @@ function cycWalk(pos) {
   const W0 = w; if (w[4]) w = [w.yel[0], w.yel[1], w[2], w[3], w[4]];
   let d = Math.max(Math.abs(w[0] - pos.x), Math.abs(w[1] - pos.y));
   if (TILES && !w[4]) {   // réplica: casilla a casilla por donde fue JM
+    for (let g = 0; g < 6 && S.blk && S.blk[w[0] + ',' + w[1] + ',' + ZN.z] > Date.now() && !CR[(W.ci + 1) % CR.length][4]; g++) { W.ci = (W.ci + 1) % CR.length; w = CR[W.ci]; }   // casilla de tu ruta bloqueada → la siguiente
+    d = Math.max(Math.abs(w[0] - pos.x), Math.abs(w[1] - pos.y));
     if (d > 1) { let bi = -1, bd = d; for (let k = 0; k < 8; k++) {   // v1.6.3: nunca se salta trozos de tu ruta: solo se recoloca 8 casillas por delante; si no, vuelve a la casilla exacta donde lo dejó
       const j = (W.ci + k) % CR.length, q = CR[j]; if (q[2] !== ZN.z || q[4]) break; const dd = Math.max(Math.abs(q[0] - pos.x), Math.abs(q[1] - pos.y)); if (dd < bd) { bd = dd; bi = j; } if (dd === 0) break; } if (bi >= 0 && bd <= 1) { W.ci = bi; w = CR[bi]; d = bd; } }
     if (d === 0) { const wt = w[5] || 0; if (false && wt >= 4 && !W.waitT && !(W.waitedCi === W.ci)) { /* v1.6.5: SIN esperas (JM: dale caña) */ W.waitedCi = W.ci; W.waitT = Date.now() + Math.min(wt, 12) * 1000; S.L('aquí JM esperó ' + wt + ' s → espero ' + Math.min(wt, 12) + ' s'); } if (W.waitT && Date.now() < W.waitT) return; W.waitT = 0; W.ci = (W.ci + 1) % CR.length; if (!W.ci) { W.laps++; S.L('VUELTA ' + W.laps + ' completa'); } w = CR[W.ci]; if (w[4] || w[2] !== ZN.z) return; d = Math.max(Math.abs(w[0] - pos.x), Math.abs(w[1] - pos.y)); }
