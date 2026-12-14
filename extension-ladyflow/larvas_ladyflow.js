@@ -251,7 +251,7 @@ function corridor(pos) {
   let b = null, bd = 99; let b3 = null, n3 = 9; for (let dx = -4; dx <= 4; dx++) for (let dy = -4; dy <= 4; dy++) { const x = pos.x + dx, y = pos.y + dy; if (walk(x, y) && !S.danger(x, y)) { const nn = nbr(x, y); if (nn === 3 && nn < n3 && Math.max(Math.abs(dx), Math.abs(dy)) <= 2) { n3 = nn; b3 = [dx, dy]; } } if (!isCorr(x, y) || S.danger(x, y)) continue; const d = Math.max(Math.abs(dx), Math.abs(dy)); if (d < bd) { const pp = path(pos, [x, y]); if (pp && pp.length <= 6) { bd = d; b = [dx, dy]; } } }
   if (!b) b = b3;   // si no hay hueco de 2, el de 3 vecinos más cercano
   if (!b) { S.corr = false; return false; }
-  if (cd('corr', 700)) { screenClick(b[0], b[1]); S.L('pasillo: ' + n + ' bichos → me meto (' + b + ')'); }
+  if ((b[0] || b[1]) && cd('corr', 300)) { screenClick(b[0], b[1]); S.L('pasillo: ' + n + ' bichos → me meto (' + b + ')'); }
   return true;
 }
 /* v1.3.0: cambio de planta 8 <-> 9 cada 2 vueltas por la escalera que conecta con la otra planta. */
