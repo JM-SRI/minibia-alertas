@@ -2,7 +2,7 @@
 // Solo cura: lee la vida y el maná de las barras y pulsa la hotkey. No anda, no ataca.
 // Funciona aunque la ventana esté minimizada (temporizador en un Worker).
 (() => {
-  const VER = '1.3.0';
+  const VER = '1.4.0';
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   /* ---------- CONFIG POR PERSONAJE (solo cura a los que estén aquí) ---------- */
@@ -47,7 +47,9 @@
         if (t - (S.last.exura || 0) > 1000) { S.last.exura = t; press(c.exura.key); S.n.exura++; }
         return;                                    // con la vida por debajo, primero el exura
       }
-      if (c.utani && m && m.v > c.utani.manaAbove && t - (S.last.utani || 0) > 2000) {
+      // v1.4.0: utani hur SOLO sin bichos en Battle (el maná, para exuras mientras pega)
+      const hayBichos = [...document.querySelectorAll('#battle-window .battle-window-target-wrapper')].some(w => w.offsetParent && getComputedStyle(w).display !== 'none' && !/\b(Lady Flow|Matadorr)\b/.test(w.textContent));
+      if (c.utani && m && !hayBichos && m.v > c.utani.manaAbove && t - (S.last.utani || 0) > 2000) {
         S.last.utani = t; press(c.utani.key); S.n.utani++;
       }
     } catch (e) { S.err = String(e); }
