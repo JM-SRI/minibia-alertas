@@ -2,7 +2,7 @@
 // Solo cura: lee la vida y el maná de las barras y pulsa la hotkey. No anda, no ataca.
 // Funciona aunque la ventana esté minimizada (temporizador en un Worker).
 (() => {
-  const VER = '1.2.0';
+  const VER = '1.3.0';
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   /* ---------- CONFIG POR PERSONAJE (solo cura a los que estén aquí) ---------- */
@@ -37,7 +37,9 @@
       const c = CHARS[charName()]; if (!c) return;
       const h = bar('health-bar'), m = bar('mana-bar'); if (!h || h.v <= 0) return;
       const t = Date.now();
-      if (c.fluid && h.v < c.fluid.hpBelow) {
+      // v1.3.0: en LARVAS pegan poco → life fluid solo por debajo de 250 (en Cyclopolis sigue el del panel, 400)
+      const zona = window.__LF && window.__LF.zone, fl = c.fluid ? (zona === 'larvas' ? Math.min(c.fluid.hpBelow, 250) : c.fluid.hpBelow) : 0;
+      if (c.fluid && h.v < fl) {
         if (t - (S.last.fluid || 0) > 1000) { S.last.fluid = t; press(c.fluid.key); S.n.fluid++; }
         // v1.2.0: el fluid y el exura van a la vez (no se tapan: uno es objeto y otro hechizo)
       }
