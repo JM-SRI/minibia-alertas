@@ -2,12 +2,12 @@
 // Solo cura: lee la vida y el maná de las barras y pulsa la hotkey. No anda, no ataca.
 // Funciona aunque la ventana esté minimizada (temporizador en un Worker).
 (() => {
-  const VER = '1.4.0';
+  const VER = '1.5.0';
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   /* ---------- CONFIG POR PERSONAJE (solo cura a los que estén aquí) ---------- */
   const CHARS = {
-    'Lady Flow': {
+    'Lady Flow': { ref: 470,   // vida máxima con la que se fijaron los umbrales (regla de 3)
       fluid: { key: 'F2', hpBelow: 400 },   // life fluid con vida < 400 (14-12-2026; el panel puede cambiarlo)
       exura: { key: 'F3', hpBelow: 430, manaFrom: 20, manaFull: 170 }, // exura con vida < 430, y también siempre que el maná llegue a 170
       utani: { key: 'F4', manaAbove: 85 },  // utani hur siempre que el maná pase de 85
@@ -38,12 +38,15 @@
       const h = bar('health-bar'), m = bar('mana-bar'); if (!h || h.v <= 0) return;
       const t = Date.now();
       // v1.3.0: en LARVAS pegan poco → life fluid solo por debajo de 250 (en Cyclopolis sigue el del panel, 400)
-      const zona = window.__LF && window.__LF.zone, fl = c.fluid ? (zona === 'larvas' ? Math.min(c.fluid.hpBelow, 250) : c.fluid.hpBelow) : 0;
+      // v1.5.0 (17-12-2026, CEO «regla de 3 con la vida que tienen»): los umbrales del panel se pusieron con 470 de vida máxima (nivel ~27, 14-12);
+      // se escalan solos con la vida máxima de ahora (más nivel → umbral más alto). k = vida máx / 470.
+      const k = h.max / (c.ref || h.max), fx = v => Math.round(v * k);
+      const zona = window.__LF && window.__LF.zone, fl = c.fluid ? (zona === 'larvas' ? Math.min(fx(c.fluid.hpBelow), fx(250)) : fx(c.fluid.hpBelow)) : 0;
       if (c.fluid && h.v < fl) {
         if (t - (S.last.fluid || 0) > 1000) { S.last.fluid = t; press(c.fluid.key); S.n.fluid++; }
         // v1.2.0: el fluid y el exura van a la vez (no se tapan: uno es objeto y otro hechizo)
       }
-      if (c.exura && m && ((h.v < c.exura.hpBelow && m.v >= c.exura.manaFrom) || (c.exura.manaFull && m.v >= c.exura.manaFull))) {
+      if (c.exura && m && ((h.v < fx(c.exura.hpBelow) && m.v >= c.exura.manaFrom) || (c.exura.manaFull && m.v >= c.exura.manaFull))) {
         if (t - (S.last.exura || 0) > 1000) { S.last.exura = t; press(c.exura.key); S.n.exura++; }
         return;                                    // con la vida por debajo, primero el exura
       }
