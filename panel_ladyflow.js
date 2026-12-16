@@ -2,7 +2,7 @@
 // No anda, no ataca y no cura: lee __LF (larvas_ladyflow.js) y __jmCura (curacion.js), les pasa los ajustes y lleva las cuentas.
 // Va dentro de un shadow DOM para que los vigilantes de alertas.js y larvas_ladyflow.js, que leen los textos de la pagina, no lean el panel.
 (() => {
-  const VER = '1.0.0', YO = 'Lady Flow';
+  const VER = '1.0.1', YO = 'Lady Flow';
   if (window.__lfPanel && window.__lfPanel.stop) { try { window.__lfPanel.stop(); } catch (e) {} }
   const P = window.__lfPanel = { VER, err: null };
   const now = () => Date.now();
@@ -119,7 +119,7 @@ table{width:100%;border-collapse:collapse;font-size:10px}td,th{text-align:right;
 canvas{display:block;width:100%;background:#0a0c10;border-radius:4px}#av{color:#ffcf5c}#av:empty{display:none}.st button{flex:none;width:20px;padding:1px 0}.st b{width:30px;text-align:center}#ds{max-height:150px;overflow:auto}
 </style><div id="p">
 <div class="r sp"><span><b>LADY FLOW</b> <span class="d" id="ver"></span></span><button id="min" title="plegar">–</button></div>
-<div class="r m"><button id="caza"></button><button id="cura"></button><button id="go">Seguir ya</button></div>
+<div class="r m"><button id="caza"></button><button id="cura"></button><button id="go">Seguir ya</button><button id="viva" title="Comparte esta pestaña consigo misma: así Chrome la sigue pintando aunque la tapes (lo mismo que hace Matadorr)">Tapada</button></div>
 <div id="av" class="m"></div>
 <div id="cuerpo">
 <div class="r m"><div class="b"><i id="hi" style="background:#a32d2d"></i><span id="ht"></span></div><div class="b"><i id="mi" style="background:#2a4fa8"></i><span id="mt"></span></div></div>
@@ -136,6 +136,22 @@ canvas{display:block;width:100%;background:#0a0c10;border-radius:4px}#av{color:#
   const cambia = o => { if (!cfg) return; cfg = { ...cfg, ...o }; ajustaCura(); manda({ t: 'cfg', cfg }); pinta(true); };
   $('caza').onclick = () => cambia({ caza: !cfg.caza });
   $('cura').onclick = () => cambia({ cura: !cfg.cura });
+  // 16-12: con la ventana tapada Chrome deja de pintar el juego y Lady va a tirones. Una pestaña que se está compartiendo se sigue pintando:
+  // se comparte consigo misma (Chrome pregunta: "esta pestaña" → Compartir) y se guarda en window para que un cambio en caliente no la corte.
+  const vivaOn = () => { const v = window.__lfViva; return !!(v && v.getVideoTracks().some(t => t.readyState === 'live')); };
+  const vivaPinta = () => { const b = $('viva'); if (b) { b.textContent = vivaOn() ? 'Tapada ✓' : 'Tapada ✗'; b.style.background = vivaOn() ? '#1f6f3a' : '#7a1f1f'; } };
+  $('viva').onclick = async () => {
+    if (vivaOn()) { vivaPinta(); return; }
+    try {
+      const st = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 5 }, audio: false, preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude' });
+      window.__lfViva = st;
+      const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.srcObject = st;
+      v.style.cssText = 'position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;left:0;top:0'; document.documentElement.appendChild(v); v.play().catch(() => {});
+      st.getVideoTracks()[0].addEventListener('ended', () => { window.__lfViva = null; v.remove(); vivaPinta(); });
+    } catch (e) {}
+    vivaPinta();
+  };
+  const vivaIv = setInterval(vivaPinta, 3000); vivaPinta();
   $('go').onclick = () => { const l = window.__LF; if (l && l.go) l.go(); pinta(true); };
   $('min').onclick = () => cambia({ min: !cfg.min });
   $('nueva').onclick = cierra;
@@ -212,6 +228,6 @@ canvas{display:block;width:100%;background:#0a0c10;border-radius:4px}#av{color:#
   window.addEventListener('pagehide', guarda);
   const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),1000)'], { type: 'text/javascript' })));   // sigue con la ventana minimizada
   w.onmessage = () => { try { tic(); } catch (e) { P.err = String(e && e.stack || e); } };
-  P.stop = () => { w.terminate(); mo.disconnect(); window.removeEventListener('message', onMsg); window.removeEventListener('pagehide', guarda); guarda(); host.remove(); };
+  P.stop = () => { clearInterval(vivaIv); w.terminate(); mo.disconnect(); window.removeEventListener('message', onMsg); window.removeEventListener('pagehide', guarda); guarda(); host.remove(); };
   manda({ t: 'hola' });
 })();
