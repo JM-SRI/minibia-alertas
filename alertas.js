@@ -2,8 +2,9 @@
 // Solo MIRA lo que se ve en pantalla y PITA. No toca el juego, no pulsa nada, no contesta a nadie.
 // Pita cada 2 s hasta que JM cierra el cartel rojo (abajo a la izquierda).
 // v2.1.0 (17-12-2026): botones 👤 (jugador en Battle) y 💬 (un jugador escribe, sin spells) + 📜 historial de TODO lo que avisa (localStorage __jmAlertasHist). Solo avisan: el bot no se para por ellos.
+// v2.1.1 (17-12-2026): 👑 aviso cuando un Chancellor de la lista VIP pasa a conectado (verde). Solo pita; la desconexión se apunta en el historial.
 (() => {
-  const VER = '2.1.0';
+  const VER = '2.1.1';
   if (window.__jmAlertas && window.__jmAlertas.stop) { try { window.__jmAlertas.stop(); } catch (e) {} }   // versión vieja fuera
   const IV = [], OBS = [];
   const every = (f, ms) => { const i = setInterval(f, ms); IV.push(i); return i; };
@@ -12,7 +13,7 @@
   const ME = ['Matadorr', 'Best Mage', 'Lady Flow', 'Don Rascaditas'];                                   // sus personajes
   const FRIENDS = ['Cofilord', 'Zenku', 'Noah The King', 'Krzychuj', 'Peanut'];
   const NPCS = ['Sandra', 'Chrystal', 'Frederik', 'Alesar', 'Jack Fate'];  // NPCs: nunca alerta aunque digan su nombre
-  let cfg = { antibot: true, god: true, nombre: true, suelo: true, persona: true, chat: true, vol: 25 };
+  let cfg = { antibot: true, god: true, nombre: true, suelo: true, persona: true, chat: true, vip: true, vol: 25 };
   try { cfg = Object.assign(cfg, JSON.parse(localStorage.getItem('__jmAlertasCfg') || '{}')); } catch (e) {}
   // ajustes y "Probar pitido" llegan desde el botón de la extensión
   const onMsg = ev => {
@@ -33,7 +34,7 @@
   const PRES = /smell you|say something|speak|answer|you live|hear me|for prey|are you there|you there|still alive|are you alive|anybody there|anyone there|wake up/i;
 
   /* ---------- SONIDO + CARTEL ---------- */
-  const FREQ = { antibot: 1200, god: 900, nombre: 1000, suelo: 700, persona: 800, chat: 1100, prueba: 1000 };
+  const FREQ = { antibot: 1200, god: 900, nombre: 1000, suelo: 700, persona: 800, chat: 1100, vip: 950, prueba: 1000 };
   let ac = null;
   function tone(kind) {
     try {
@@ -69,12 +70,12 @@
     const key = kind + '|' + why.slice(0, 80);
     if (lastBy[key] && now() - lastBy[key] < dedupMs) return; lastBy[key] = now();
     // OJO: el cartel no puede llevar palabras que el bot de caza (mv2) vigila (anti-bot, objeto, GOD, su nombre...): se paraba
-    const label = { antibot: '🤖 aviso 60/30 s', god: '👑 staff', nombre: '🗣 te hablan', suelo: '📦 algo al lado ' + why.replace(/[^\d,-]/g, ''), persona: '👤 hay alguien', chat: '💬 te escriben', prueba: '🔔 prueba ok' }[kind];
+    const label = { antibot: '🤖 aviso 60/30 s', god: '👑 staff', nombre: '🗣 te hablan', suelo: '📦 algo al lado ' + why.replace(/[^\d,-]/g, ''), persona: '👤 hay alguien', chat: '💬 te escriben', vip: '👑 VIP conectado', prueba: '🔔 prueba ok' }[kind];
     try { const H = JSON.parse(localStorage.getItem('__jmAlertasHist') || '[]'); H.push({ t: new Date().toLocaleString('es-ES'), kind, why: why.slice(0, 200) }); while (H.length > 150) H.shift(); localStorage.setItem('__jmAlertasHist', JSON.stringify(H)); } catch (e) {}
     A.list.push(label);
     if (!A.active || kind === 'antibot') A.active = { kind, t0: now() };
     render(); tone(A.active.kind);
-    if (kind !== 'prueba' && kind !== 'persona' && kind !== 'chat') { try { window.dispatchEvent(new CustomEvent('jm-alerta', { detail: { kind, why } })); } catch (e) {} }   // el bot de larvas de Lady Flow se para al oírlo
+    if (kind !== 'prueba' && kind !== 'persona' && kind !== 'chat' && kind !== 'vip') { try { window.dispatchEvent(new CustomEvent('jm-alerta', { detail: { kind, why } })); } catch (e) {} }   // el bot de larvas de Lady Flow se para al oírlo
   }
   every(() => { if (A.active) tone(A.active.kind); }, 2000);   // no para hasta que cierres el cartel
 
@@ -148,6 +149,18 @@
   }); mo.observe(document.body, { childList: true, subtree: true, characterData: true }); OBS.push(mo);
 
   const dumped = {};
+  // v2.1.1: Chancellors de la lista VIP: verde = conectado, rojo = desconectado (se mira el color del nombre)
+  const VIPST = {};
+  every(() => {
+    const els = [...document.querySelectorAll('div,span,li,td,p')].filter(e => e.offsetParent && !e.children.length && /^\s*chancellor [a-z' ]{2,30}\s*$/i.test(e.textContent || '') && !e.closest('#battle-window, #canvas-id'));
+    for (const e of els) {
+      const n = e.textContent.trim(), m = (getComputedStyle(e).color.match(/\d+/g) || []).map(Number); if (m.length < 3) continue;
+      const on = m[1] > m[0] + 40 ? true : m[0] > m[1] + 40 ? false : null; if (on === null) continue;
+      if (VIPST[n] === on) continue; const antes = VIPST[n]; VIPST[n] = on;
+      if (on && cfg.vip) fire('vip', 'VIP conectado: ' + n, 60000);
+      else if (!on && antes) { try { const H = JSON.parse(localStorage.getItem('__jmAlertasHist') || '[]'); H.push({ t: new Date().toLocaleString('es-ES'), kind: 'vip', why: 'VIP desconectado: ' + n }); while (H.length > 150) H.shift(); localStorage.setItem('__jmAlertasHist', JSON.stringify(H)); } catch (x) {} }
+    }
+  }, 5000);
   // aviso amarillo del servidor y GOD en la lista de Battle (por si no entra como nodo nuevo)
   every(() => {
     const e = document.getElementById('server-message');
