@@ -1,17 +1,18 @@
 // Minibia Alertas JM v2.0.2 (13-12-2026: + Lady Flow; avisa al bot de larvas para que se pare) — la extensión la baja sola de GitHub (JM-SRI/minibia-alertas) y la mete en la página
 // Solo MIRA lo que se ve en pantalla y PITA. No toca el juego, no pulsa nada, no contesta a nadie.
 // Pita cada 2 s hasta que JM cierra el cartel rojo (abajo a la izquierda).
+// v2.1.0 (17-12-2026): botones 👤 (jugador en Battle) y 💬 (un jugador escribe, sin spells) + 📜 historial de TODO lo que avisa (localStorage __jmAlertasHist). Solo avisan: el bot no se para por ellos.
 (() => {
-  const VER = '2.0.7';
+  const VER = '2.1.0';
   if (window.__jmAlertas && window.__jmAlertas.stop) { try { window.__jmAlertas.stop(); } catch (e) {} }   // versión vieja fuera
   const IV = [], OBS = [];
   const every = (f, ms) => { const i = setInterval(f, ms); IV.push(i); return i; };
 
   /* ---------- CONFIG ---------- */
-  const ME = ['Matadorr', 'Best Mage', 'Lady Flow'];                                   // sus personajes
+  const ME = ['Matadorr', 'Best Mage', 'Lady Flow', 'Don Rascaditas'];                                   // sus personajes
   const FRIENDS = ['Cofilord', 'Zenku', 'Noah The King', 'Krzychuj', 'Peanut'];
   const NPCS = ['Sandra', 'Chrystal', 'Frederik', 'Alesar', 'Jack Fate'];  // NPCs: nunca alerta aunque digan su nombre
-  let cfg = { antibot: true, god: true, nombre: true, suelo: true, vol: 25 };
+  let cfg = { antibot: true, god: true, nombre: true, suelo: true, persona: true, chat: true, vol: 25 };
   try { cfg = Object.assign(cfg, JSON.parse(localStorage.getItem('__jmAlertasCfg') || '{}')); } catch (e) {}
   // ajustes y "Probar pitido" llegan desde el botón de la extensión
   const onMsg = ev => {
@@ -32,7 +33,7 @@
   const PRES = /smell you|say something|speak|answer|you live|hear me|for prey|are you there|you there|still alive|are you alive|anybody there|anyone there|wake up/i;
 
   /* ---------- SONIDO + CARTEL ---------- */
-  const FREQ = { antibot: 1200, god: 900, nombre: 1000, suelo: 700, prueba: 1000 };
+  const FREQ = { antibot: 1200, god: 900, nombre: 1000, suelo: 700, persona: 800, chat: 1100, prueba: 1000 };
   let ac = null;
   function tone(kind) {
     try {
@@ -68,11 +69,12 @@
     const key = kind + '|' + why.slice(0, 80);
     if (lastBy[key] && now() - lastBy[key] < dedupMs) return; lastBy[key] = now();
     // OJO: el cartel no puede llevar palabras que el bot de caza (mv2) vigila (anti-bot, objeto, GOD, su nombre...): se paraba
-    const label = { antibot: '🤖 aviso 60/30 s', god: '👑 staff', nombre: '🗣 te hablan', suelo: '📦 algo al lado ' + why.replace(/[^\d,-]/g, ''), prueba: '🔔 prueba ok' }[kind];
+    const label = { antibot: '🤖 aviso 60/30 s', god: '👑 staff', nombre: '🗣 te hablan', suelo: '📦 algo al lado ' + why.replace(/[^\d,-]/g, ''), persona: '👤 hay alguien', chat: '💬 te escriben', prueba: '🔔 prueba ok' }[kind];
+    try { const H = JSON.parse(localStorage.getItem('__jmAlertasHist') || '[]'); H.push({ t: new Date().toLocaleString('es-ES'), kind, why: why.slice(0, 200) }); while (H.length > 150) H.shift(); localStorage.setItem('__jmAlertasHist', JSON.stringify(H)); } catch (e) {}
     A.list.push(label);
     if (!A.active || kind === 'antibot') A.active = { kind, t0: now() };
     render(); tone(A.active.kind);
-    if (kind !== 'prueba') { try { window.dispatchEvent(new CustomEvent('jm-alerta', { detail: { kind, why } })); } catch (e) {} }   // el bot de larvas de Lady Flow se para al oírlo
+    if (kind !== 'prueba' && kind !== 'persona' && kind !== 'chat') { try { window.dispatchEvent(new CustomEvent('jm-alerta', { detail: { kind, why } })); } catch (e) {} }   // el bot de larvas de Lady Flow se para al oírlo
   }
   every(() => { if (A.active) tone(A.active.kind); }, 2000);   // no para hasta que cierres el cartel
 
@@ -103,12 +105,22 @@
     if (sp && (inList(sp.name, FRIENDS) || inList(sp.name, NPCS))) return;
     if (!(sp && sp.player) && /\{[a-z ]+\}|welcome on board|ask (me )?about|i can (take|bring) you|teleport you/i.test(t)) return;   // NPC (barqueros, Pemaret, Eremo…), también en bocadillo   // NPC (barqueros, Captain …): palabras entre llaves
     { const hm = t.match(/^\s*(\d{1,2}):(\d{2})/); if (hm) { const d = new Date(), m = d.getHours() * 60 + d.getMinutes(), lm = +hm[1] * 60 + +hm[2]; if (((m - lm) + 1440) % 1440 > 2) return; } }   // líneas viejas que se repintan al reconectar
-    if (sp && sp.player) return;                                   // jugadores normales: nada
+    if (sp && !sp.player && !battleNames().includes(sp.name.toLowerCase())) return;   // NPC (habla sin [nivel] y no sale en Battle)
+    if (sp && sp.player) {                                         // v2.1.0: un jugador escribe (menos spells)
+      knowPlayer(sp.name);
+      const said = t.slice(t.indexOf(':') + 1).trim();
+      if (cfg.chat && said && !SPELL.test(said)) fire('chat', t, 60000);
+      return;
+    }
     if (now() - lastOwnChat < 30000) return;                       // respuesta de un NPC al que acaba de hablar
     const body = sp ? t.slice(t.indexOf(':') + 1) : t;
     if (ME_RE.test(body) || PRES.test(body)) fire('nombre', t, 20000);
   }
 
+  const battleNames = () => [...document.querySelectorAll('#battle-window .battle-window-target-wrapper')].filter(w => w.offsetParent).map(w => ((w.querySelector('.battle-window-target-title') || {}).textContent || '').trim().toLowerCase());
+  // jugadores conocidos: los que han hablado con [nivel] (se guardan entre sesiones)
+  let PLAYERS = new Set(); try { PLAYERS = new Set(JSON.parse(localStorage.getItem('__jmPlayers') || '[]')); } catch (e) {}
+  function knowPlayer(n) { n = String(n || '').trim().toLowerCase(); if (!n || PLAYERS.has(n)) return; PLAYERS.add(n); try { localStorage.setItem('__jmPlayers', JSON.stringify([...PLAYERS].slice(-500))); } catch (e) {} }
   function isLabel(t) {
     if (!t || t.length > 30) return false;
     if (inList(t, ME)) return true;
@@ -135,12 +147,23 @@
     }
   }); mo.observe(document.body, { childList: true, subtree: true, characterData: true }); OBS.push(mo);
 
+  const dumped = {};
   // aviso amarillo del servidor y GOD en la lista de Battle (por si no entra como nodo nuevo)
   every(() => {
     const e = document.getElementById('server-message');
     if (e && e.offsetParent !== null) check(e.textContent);
     if (cfg.god) for (const b of document.querySelectorAll('#battle-window .battle-window-target-title')) {
       const n = b.textContent.trim(); if (STAFF.test(n) && n.length < 40) fire('god', 'en Battle: ' + n, 300000);
+    }
+    // v2.1.0: jugador en Battle = sale con nivel, o ya ha hablado con [nivel] alguna vez
+    for (const w of document.querySelectorAll('#battle-window .battle-window-target-wrapper')) {
+      if (!w.offsetParent) continue;
+      const n = ((w.querySelector('.battle-window-target-title') || {}).textContent || '').trim(); if (!n || n.length > 40) continue;
+      const lvl = /\[\d{1,4}\]|\b(lv|lvl|level)\.?\s*\d+/i.test(w.textContent || '') || !!w.querySelector('[class*=skull],[class*=party],[class*=guild]');
+      if (lvl) knowPlayer(n);
+      if (inList(n, ME) || inList(n, FRIENDS) || inList(n, NPCS) || STAFF.test(n)) continue;
+      if (!dumped[n] && Object.keys(dumped).length < 30) { dumped[n] = 1; try { const D = JSON.parse(localStorage.getItem('__jmBattleDump') || '{}'); D[n] = (w.outerHTML || '').slice(0, 600); localStorage.setItem('__jmBattleDump', JSON.stringify(D)); } catch (e) {} }
+      if (cfg.persona && (lvl || PLAYERS.has(n.toLowerCase()))) fire('persona', 'en Battle: ' + n, 300000);
     }
   }, 1000);
 
@@ -238,8 +261,18 @@
       }
     } catch (e) {}
   }
+  /* ---------- BOTONES 👤 💬 📜 (shadow DOM: los vigilantes que leen la página no ven sus textos) ---------- */
+  const host = document.createElement('div'); host.style.cssText = 'position:fixed;left:12px;bottom:64px;z-index:2147483646';
+  const sh = host.attachShadow({ mode: 'closed' });
+  sh.innerHTML = '<style>b{display:inline-block;margin-right:4px;padding:3px 7px;border-radius:6px;font:bold 12px system-ui;cursor:pointer;color:#fff;border:1px solid #fff8}.on{background:#2a7}.off{background:#666}#h{display:none;position:absolute;bottom:28px;left:0;width:420px;max-height:300px;overflow:auto;background:#111e;color:#ddd;font:11px/1.3 system-ui;padding:6px;border-radius:6px;white-space:pre-wrap}</style><b id=p></b><b id=c></b><b id=l class=off>📜</b><div id=h></div>';
+  const pint = () => { for (const [id, k, tx] of [['p', 'persona', '👤 personas'], ['c', 'chat', '💬 chat']]) { const e = sh.getElementById(id); e.className = cfg[k] ? 'on' : 'off'; e.textContent = tx + (cfg[k] ? ' ON' : ' OFF'); } };
+  const toggle = k => { cfg[k] = !cfg[k]; try { localStorage.setItem('__jmAlertasCfg', JSON.stringify(cfg)); } catch (e) {} pint(); };
+  sh.getElementById('p').onclick = () => toggle('persona');
+  sh.getElementById('c').onclick = () => toggle('chat');
+  sh.getElementById('l').onclick = () => { const h = sh.getElementById('h'); if (h.style.display === 'block') { h.style.display = 'none'; return; } let H = []; try { H = JSON.parse(localStorage.getItem('__jmAlertasHist') || '[]'); } catch (e) {} h.textContent = H.slice().reverse().map(x => x.t + '  ' + x.kind + '  ' + x.why).join('\n') || '(nada todavía)'; h.style.display = 'block'; };
+  pint(); document.body.appendChild(host);
   window.__jmAlertas = {
     ver: VER,
-    stop() { IV.forEach(clearInterval); OBS.forEach(o => o.disconnect()); window.removeEventListener('message', onMsg); document.removeEventListener('keydown', onKey, true); silence(); if (A.card) A.card.remove(); try { ac && ac.close(); } catch (e) {} }
+    stop() { IV.forEach(clearInterval); OBS.forEach(o => o.disconnect()); window.removeEventListener('message', onMsg); document.removeEventListener('keydown', onKey, true); silence(); if (A.card) A.card.remove(); host.remove(); try { ac && ac.close(); } catch (e) {} }
   };
 })();
