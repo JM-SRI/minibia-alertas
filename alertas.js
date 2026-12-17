@@ -4,8 +4,9 @@
 // v2.1.0 (17-12-2026): botones 👤 (jugador en Battle) y 💬 (un jugador escribe, sin spells) + 📜 historial de TODO lo que avisa (localStorage __jmAlertasHist). Solo avisan: el bot no se para por ellos.
 // v2.1.1 (17-12-2026): 👑 aviso cuando un Chancellor de la lista VIP pasa a conectado (verde). Solo pita; la desconexión se apunta en el historial.
 // v2.1.2 (CEO: «si ya me has puesto una alerta y se ha ido, no me cargues otra vez la misma… solo por nuevos mensajes»): 👤 una vez por persona cada 24 h, 💬 una vez por mensaje, 👑 VIP una vez cada 2 h. Se recuerda aunque se recargue la página.
+// v2.1.3 (CEO: «te estás centrando en un mensaje ya antiguo dentro del default y sigues sacando alertas»): staff y «te nombran» que vienen de una línea de chat, también UNA vez por mensaje (2 h). El chat de Minibia no lleva HH:MM y la línea vieja se repinta cada minuto.
 (() => {
-  const VER = '2.1.2';
+  const VER = '2.1.3';
   if (window.__jmAlertas && window.__jmAlertas.stop) { try { window.__jmAlertas.stop(); } catch (e) {} }   // versión vieja fuera
   const IV = [], OBS = [];
   const every = (f, ms) => { const i = setInterval(f, ms); IV.push(i); return i; };
@@ -68,9 +69,9 @@
   function fire(kind, why, dedupMs = 12000) {
     if (kind !== 'prueba' && !cfg[kind]) return;
     if (kind !== 'antibot' && kind !== 'prueba' && now() < (window.__jmQuietUntil || 0)) return;   // 60 s tras reconectar: ni un aviso (se repinta el chat)
-    if (kind === 'persona' || kind === 'chat' || kind === 'vip') {   // v2.1.2: una sola vez (memoria en localStorage)
-      const ttl = { persona: 86400000, chat: 86400000, vip: 7200000 }[kind];
-      const k = kind + '|' + why.replace(/^\s*\d{1,2}:\d{2}\s*/, '').toLowerCase().slice(0, 160);
+    if (kind === 'persona' || kind === 'chat' || kind === 'vip' || ((kind === 'god' || kind === 'nombre') && !/^en (battle|pantalla):/i.test(why))) {   // v2.1.2/2.1.3: una sola vez (memoria en localStorage)
+      const ttl = { persona: 86400000, chat: 86400000, vip: 7200000, god: 7200000, nombre: 7200000 }[kind];
+      const k = kind + '|' + why.replace(/^\s*\d{1,2}(:\d{2})?\s+/, '').replace(/\s+/g, ' ').toLowerCase().slice(0, 160);
       let V = {}; try { V = JSON.parse(localStorage.getItem('__jmVisto') || '{}'); } catch (e) {}
       if (V[k] && now() - V[k] < ttl) return;
       V[k] = now(); for (const x in V) if (now() - V[x] > 86400000) delete V[x];
