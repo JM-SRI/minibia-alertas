@@ -1,16 +1,17 @@
-// Minibia SEGUIR JM — v1.0.0 (18-12-2026, CEO: dragones en party, «que vaya encima de ella, no al lado»).
+// Minibia SEGUIR JM — v1.1.0 (18-12-2026): si al llegar a donde la vio sigue sin verla, usa la escalera de mano (clic derecho en su casilla) y luego la cuerda (F5 + su casilla); a los 20 s sin ella, pitido y quieto.
+// v1.0.0 (18-12-2026, CEO: dragones en party, «que vaya encima de ella, no al lado»).
 // En DON RASCADITAS: sigue a Lady Flow y se pone en SU MISMA casilla; si sale un bicho en Battle y no tiene objetivo, F1 (ataca al más cercano).
 //   Si Lady desaparece de pantalla (escalera/agujero), va a la última casilla donde la vio.
 // En LADY FLOW: no toca nada; solo intenta saber su posición (minimapa vs mapa guardado del juego) y la apunta para aprender la cueva.
 // Botón abajo a la derecha: SEGUIR ON/OFF (se guarda). No envía nada fuera.
 (() => {
-  const VER = '1.0.0';
+  const VER = '1.1.0';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', YO_FOLLOW = 'Don Rascaditas';
   const S = window.__jmSeguir = { VER, log: [], on: localStorage.getItem('__jmSeguirOn') !== '0', pos: null, n: { paso: 0, clic: 0, atk: 0 } };
   S.L = m => { S.log.push(new Date().toTimeString().slice(0, 8) + ' ' + m); if (S.log.length > 60) S.log.shift(); };
   const charName = () => { const e = document.querySelector('.character-select-row.selected .character-select-name'); return e ? e.textContent.trim() : ''; };
-  const KC = { F1: 112, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
+  const KC = { F1: 112, F5: 116, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
   const press = k => { const o = { key: k, code: k, keyCode: KC[k], which: KC[k], bubbles: true, cancelable: true, view: window }; document.body.dispatchEvent(new KeyboardEvent('keydown', o)); setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keyup', o)), 40); };
   function clickAt(el, x, y) {
     const pv = (t, b) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: b, pointerId: 1, pointerType: 'mouse', isPrimary: true }));
@@ -33,16 +34,30 @@
   const nm = w => ((w.querySelector('.battle-window-target-title') || {}).textContent || w.textContent || '').trim();
   const esJugador = w => /\b(Lady Flow|Don Rascaditas|Matadorr|Best Mage)\b/.test(w.textContent) || /\[\d{1,4}\]/.test(w.textContent) || !!w.querySelector('[class*=skull],[class*=party],[class*=guild]');
 
-  let visto = null;
+  let visto = null, busca = null;
+  function usar() {   // «usar» la casilla propia: clic derecho (escalera de mano)
+    const sc = document.getElementById('screen'); if (!sc) return; const r = sc.getBoundingClientRect(), T = r.width / 15, x = r.x + 7.5 * T, y = r.y + 5.5 * T;
+    const o = { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 2, view: window };
+    sc.dispatchEvent(new PointerEvent('pointerdown', { ...o, buttons: 2, pointerId: 1, pointerType: 'mouse', isPrimary: true })); sc.dispatchEvent(new MouseEvent('mousedown', { ...o, buttons: 2 }));
+    setTimeout(() => { sc.dispatchEvent(new PointerEvent('pointerup', { ...o, buttons: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true })); sc.dispatchEvent(new MouseEvent('mouseup', { ...o, buttons: 0 })); sc.dispatchEvent(new MouseEvent('contextmenu', { ...o, buttons: 0 })); }, 50);
+  }
+  function pita() { try { const a = new AudioContext(), g = a.createGain(); g.gain.value = 0.15; g.connect(a.destination); [0, 0.35].forEach(d => { const os = a.createOscillator(); os.frequency.value = 740; os.connect(g); os.start(a.currentTime + d); os.stop(a.currentTime + d + 0.2); }); } catch (e) {} }
   function seguir() {
     const o = offset(YO_FOLLOW, LIDER); if (!o) return;
     // pegar: bicho en Battle y sin objetivo → F1
     const ms = battle().filter(w => !esJugador(w)), tg = battle().some(w => /red/i.test(w.style.border || ''));
     if (ms.length && !tg && cd('atk', 900)) { press('F1'); S.n.atk++; S.L('ataco (' + ms.map(nm).slice(0, 3).join(', ') + ')'); }
     if (o.fuera) {
-      if (visto && Date.now() - visto.t < 8000 && cd('perdida', 1500)) { screenClick(visto.dx, visto.dy); S.n.clic++; S.L('Lady fuera de vista → voy a donde estaba (' + visto.dx + ',' + visto.dy + ')'); visto = null; }
+      const t = Date.now();
+      if (visto && t - visto.t < 8000 && cd('perdida', 1500)) { screenClick(visto.dx, visto.dy); S.n.clic++; S.L('Lady fuera de vista → voy a donde estaba (' + visto.dx + ',' + visto.dy + ')'); visto = null; busca = { t, f: 0 }; return; }
+      if (!busca) return;
+      const dt = t - busca.t;
+      if (busca.f === 0 && dt > 3000) { busca.f = 1; usar(); S.L('sigue sin verla → uso la escalera de mano (clic derecho en mi casilla)'); }
+      else if (busca.f === 1 && dt > 6000) { busca.f = 2; press('F5'); setTimeout(() => screenClick(0, 0), 250); S.L('sigue sin verla → cuerda F5 en mi casilla'); }
+      else if (busca.f === 2 && dt > 20000) { busca.f = 3; pita(); S.L('⚠ 20 s sin ver a Lady → me quedo quieto, ven a por mí'); }
       return;
     }
+    if (busca) S.L('Lady otra vez a la vista'); busca = null;
     visto = { dx: o.dx, dy: o.dy, t: Date.now() };
     if (!o.dx && !o.dy) return;                                       // encima de ella: perfecto
     if (Math.abs(o.dx) <= 1 && Math.abs(o.dy) <= 1) {                 // pegada: un paso con flechas
