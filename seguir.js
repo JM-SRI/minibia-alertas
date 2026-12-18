@@ -1,4 +1,5 @@
-// Minibia SEGUIR JM — v1.6.4 (18-12-2026): el corte de compartir-pestaña solo en LADY; Don puede volver a usar «Tapada» (tapado/minimizado no pinta el juego y no ve a Lady).
+// Minibia SEGUIR JM — v1.7.0 (18-12-2026, CEO «ve grabando todo el hunt»): GRABAR la cueva otra vez, pero la búsqueda de posición va en un Worker aparte (fuera del hilo del juego). La página solo copia el minimapa (160x160) una vez por segundo.
+// v1.6.4 (18-12-2026): el corte de compartir-pestaña solo en LADY; Don puede volver a usar «Tapada» (tapado/minimizado no pinta el juego y no ve a Lady).
 // v1.6.3 (18-12-2026, CEO «libérame a tope Lady»): en Lady el botón es MODO DRAGÓN: con ON mata del todo la caza de larvas (Worker, mapa de calor, rastro de 8.000 pasos que se reescribía en cada paso) y no la deja volver.
 // v1.6.2 (18-12-2026, CEO «Lady va súper lagueada»): GRABAR CUEVA APAGADO en Lady (búsqueda de posición en el hilo del juego = tirones). Se rehará en un Worker.
 // v1.6.1 (18-12-2026, CEO: «quítame lo de compartiendo, revienta el juego»): corta el compartir-pestaña (Tapada) al cargar y cada 5 s.
@@ -15,7 +16,7 @@
 // En LADY FLOW: no toca nada; solo intenta saber su posición (minimapa vs mapa guardado del juego) y la apunta para aprender la cueva.
 // Botón abajo a la derecha: SEGUIR ON/OFF (se guarda). No envía nada fuera.
 (() => {
-  const VER = '1.6.4';
+  const VER = '1.7.0';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', YO_FOLLOW = 'Don Rascaditas';
   const S = window.__jmSeguir = { VER, log: [], on: localStorage.getItem('__jmSeguirOn') !== '0', pos: null, n: { paso: 0, clic: 0, atk: 0 } };
@@ -82,54 +83,46 @@
     if (cd('clic', 500)) { screenClick(o.dx, o.dy); S.n.clic++; }    // lejos: clic en su casilla y anda el juego
   }
 
-  /* ---------- LADY: posición para aprender la cueva ---------- */
-  const M = new Map(); let mapaT = 0;
-  async function loadMap() {
-    const db = await new Promise((r, j) => { const q = indexedDB.open('game'); q.onsuccess = () => r(q.result); q.onerror = () => j(q.error); });
-    const all = await new Promise(r => { const q = db.transaction('minimap', 'readonly').objectStore('minimap').getAll(); q.onsuccess = () => r(q.result); q.onerror = () => r([]); });
-    M.clear(); for (const a of all) M.set(String(a.chunk), a.data); mapaT = Date.now();
-  }
-  const px = (x, y, z) => { const d = M.get(Math.floor(x / 128) + '.' + Math.floor(y / 128) + '.' + z); if (!d) return -1; const i = ((y % 128) * 128 + (x % 128)) * 4; return (d.data[i] << 16) | (d.data[i + 1] << 8) | d.data[i + 2]; };
-  const cv = document.createElement('canvas'); cv.width = 160; cv.height = 160; const cx = cv.getContext('2d', { willReadFrequently: true });
-  const samp = (st = 2) => { const mm = document.getElementById('minimap'); if (!mm) return []; cx.drawImage(mm, 0, 0); const d = cx.getImageData(0, 0, 160, 160).data; const o = []; for (let v = 0; v < 160; v += st) for (let u = 0; u < 160; u += st) { const i = (v * 160 + u) * 4; if (d[i + 3] < 255) continue; const a = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2]; if (!a || a === 0xff0000 || a === 0xffff00) continue; o.push([u - 80, v - 80, a]); } return o; };
-  function prueba(Sm, x, y, z, tope) { let ok = 0, mal = 0; for (const [du, dv, a] of Sm) { const q = px(x + du, y + dv, z); if (q <= 0) continue; if (q === a) ok++; else if (++mal > tope) return 0; } const n = ok + mal; return n > 50 ? ok / n : 0; }
-  function local(p, rad, zs) { const Sm = samp(4); let b = { sc: 0 }; for (const z of zs) for (let x = p.x - rad; x <= p.x + rad; x++) for (let y = p.y - rad; y <= p.y + rad; y++) { const sc = prueba(Sm, x, y, z, Sm.length * 0.1); if (sc > b.sc) b = { x, y, z, sc }; } return b; }
-  // el juego guarda el minimapa por trozos de 128x128: si guarda uno, estamos en él
-  const hot = new Map();
+  /* ---------- LADY: posición para aprender la cueva (v1.7.0: todo el cálculo en un Worker) ---------- */
+  const WK = `
+    const M = new Map(), hot = new Map(); let pos = null, listo = false, ultG = 0;
+    const px = (x, y, z) => { const d = M.get(Math.floor(x / 128) + '.' + Math.floor(y / 128) + '.' + z); if (!d) return -1; const i = ((y % 128) * 128 + (x % 128)) * 4; return (d[i] << 16) | (d[i + 1] << 8) | d[i + 2]; };
+    function prueba(Sm, x, y, z, tope) { let ok = 0, mal = 0; for (let i = 0; i < Sm.length; i += 3) { const q = px(x + Sm[i], y + Sm[i + 1], z); if (q <= 0) continue; if (q === Sm[i + 2]) ok++; else if (++mal > tope) return 0; } const n = ok + mal; return n > 50 ? ok / n : 0; }
+    function local(Sm, p, rad, zs) { let b = { sc: 0 }; const t = Sm.length / 3 * 0.1; for (const z of zs) for (let x = p.x - rad; x <= p.x + rad; x++) for (let y = p.y - rad; y <= p.y + rad; y++) { const sc = prueba(Sm, x, y, z, t); if (sc > b.sc) b = { x, y, z, sc }; } return b; }
+    function global(Sm) {
+      const pre = []; const paso = Math.max(1, Math.floor(Sm.length / 3 / 60)); for (let i = 0; i < Sm.length; i += 3 * paso) pre.push(Sm[i], Sm[i + 1], Sm[i + 2]);
+      const ks = [...hot.entries()].filter(([, t]) => Date.now() - t < 300000).map(([k]) => k); if (!ks.length) return { sc: 0, espera: 1 };
+      let b = { sc: 0 }; const t = Sm.length / 3 * 0.1;
+      for (const k of ks) { const [cX, cY, z] = k.split('.').map(Number);
+        for (let x = cX * 128; x < cX * 128 + 128; x++) for (let y = cY * 128; y < cY * 128 + 128; y++) {
+          let ok = 0, mal = 0; for (let i = 0; i < pre.length; i += 3) { const q = px(x + pre[i], y + pre[i + 1], z); if (q <= 0) continue; if (q === pre[i + 2]) ok++; else if (++mal > 4) break; }
+          if (mal > 4 || ok < 25) continue; const sc = prueba(Sm, x, y, z, t); if (sc > b.sc) b = { x, y, z, sc }; } }
+      return b;
+    }
+    (async () => { try { const db = await new Promise((r, j) => { const q = indexedDB.open('game'); q.onsuccess = () => r(q.result); q.onerror = () => j(q.error); });
+      const all = await new Promise(r => { const q = db.transaction('minimap', 'readonly').objectStore('minimap').getAll(); q.onsuccess = () => r(q.result); q.onerror = () => r([]); });
+      for (const a of all) M.set(String(a.chunk), a.data && a.data.data ? a.data.data : a.data); listo = true; postMessage({ log: 'mapa cargado: ' + M.size + ' trozos' }); } catch (e) { listo = true; postMessage({ log: 'sin mapa guardado: ' + e }); } })();
+    onmessage = e => { const m = e.data;
+      if (m.k) { M.set(m.k, m.d); hot.set(m.k, Date.now()); return; }
+      if (!m.s || !listo) return; const Sm = m.s; if (Sm.length < 450) return;
+      if (pos) { let b = local(Sm, pos, 3, [pos.z]); if (b.sc < 0.85) b = local(Sm, pos, 10, [pos.z - 1, pos.z, pos.z + 1]); if (b.sc < 0.85) { pos = null; postMessage({ log: 'me he perdido → busco otra vez' }); return; } pos = b; postMessage({ pos }); return; }
+      if (Date.now() - ultG < 15000) return; ultG = Date.now(); const b = global(Sm);
+      if (b.sc > 0.9) { pos = b; postMessage({ pos, log: 'posición ' + b.x + ',' + b.y + ',' + b.z }); } else if (b.espera) postMessage({ log: 'esperando a que el juego guarde el minimapa de esta zona…' });
+    };`;
+  let wk = null, pend = [];
+  function arrancaWk() { if (wk) return; wk = new Worker(URL.createObjectURL(new Blob([WK], { type: 'text/javascript' }))); wk.onmessage = e => { const m = e.data; if (m.log) S.L(m.log); if (m.pos) { const b = m.pos, p0 = S.pos; S.pos = b; if (!p0 || p0.x !== b.x || p0.y !== b.y || p0.z !== b.z) pend.push([Date.now(), b.x, b.y, b.z]); } }; }
   try {
     const P = IDBObjectStore.prototype;
-    if (!P.__jmHook) { const op = P.put; P.put = function (v) { try { if (this.name === 'minimap' && v) { const f = window.__jmSeguir && window.__jmSeguir._mm; if (f) { if (v.chunk != null && v.data) f(String(v.chunk), v.data); else if (arguments[1] != null) f(String(arguments[1]), v.data || v); } } } catch (e) {} return op.apply(this, arguments); }; P.__jmHook = 1; }
+    if (!P.__jmHook) { const op = P.put; P.put = function (v) { try { if (this.name === 'minimap' && v) { const f = window.__jmSeguir && window.__jmSeguir._mm; if (f) { const k = v.chunk != null ? String(v.chunk) : arguments[1] != null ? String(arguments[1]) : null; const d = v.data && v.data.data ? v.data.data : v.data || v; if (k) f(k, d); } } } catch (e) {} return op.apply(this, arguments); }; P.__jmHook = 1; }
   } catch (e) {}
-  S._mm = (k, d) => { M.set(k, d); hot.set(k, Date.now()); };
-  let buscando = false;
-  async function global() {
-    if (buscando) return; buscando = true;
-    try {
-      if (!mapaT) await loadMap();
-      const Sm = samp(); if (Sm.length < 150) return;
-      const pre = Sm.filter((_, i) => i % Math.max(1, Math.floor(Sm.length / 60)) === 0);
-      const keys = [...hot.entries()].filter(([, t]) => Date.now() - t < 180000).map(([k]) => k);
-      if (!keys.length) { if (Date.now() - (last.avisoHot || 0) > 60000) { last.avisoHot = Date.now(); S.L('esperando a que el juego guarde el minimapa de esta zona…'); } return; }
-      let b = { sc: 0 };
-      for (const k of keys) {
-        const [cX, cY, z] = k.split('.').map(Number);
-        for (let x = cX * 128; x < cX * 128 + 128; x++) { for (let y = cY * 128; y < cY * 128 + 128; y++) {
-          let ok = 0, mal = 0; for (const [du, dv, a] of pre) { const q = px(x + du, y + dv, z); if (q <= 0) continue; if (q === a) ok++; else if (++mal > 4) break; }
-          if (mal > 4 || ok < 25) continue;
-          const sc = prueba(Sm, x, y, z, Sm.length * 0.1); if (sc > b.sc) b = { x, y, z, sc };
-        } if (x % 16 === 15) await new Promise(r => setTimeout(r, 0)); }
-      }
-      if (b.sc > 0.9) { S.pos = b; S.L('posición ' + b.x + ',' + b.y + ',' + b.z + ' (' + Math.round(b.sc * 100) + '%)'); }
-    } catch (e) { S.L('error buscando: ' + e); } finally { buscando = false; last.global = Date.now(); }
-  }
+  S._mm = (k, d) => { if (wk) try { wk.postMessage({ k, d: new Uint8ClampedArray(d) }); } catch (e) {} };
+  const cv = document.createElement('canvas'); cv.width = 160; cv.height = 160; const cx = cv.getContext('2d', { willReadFrequently: true });
   function rastro() {
-    if (!S.pos) { if (Date.now() - (last.global || 0) > 20000) global(); return; }
-    let b = local(S.pos, 3, [S.pos.z]); if (b.sc < 0.85) b = local(S.pos, 10, [S.pos.z - 1, S.pos.z, S.pos.z + 1]);
-    if (b.sc < 0.85) { S.pos = null; S.L('me he perdido → busco otra vez'); return; }
-    if (b.x !== S.pos.x || b.y !== S.pos.y || b.z !== S.pos.z) {
-      try { const T = JSON.parse(localStorage.getItem('__jmCueva') || '[]'); T.push([Date.now(), b.x, b.y, b.z]); if (T.length > 20000) T.splice(0, T.length - 20000); localStorage.setItem('__jmCueva', JSON.stringify(T)); localStorage.setItem('__jmCuevaPos', [b.x, b.y, b.z].join(',')); } catch (e) {}
-    }
-    S.pos = b;
+    arrancaWk(); const mm = document.getElementById('minimap'); if (!mm) return;
+    cx.drawImage(mm, 0, 0); const d = cx.getImageData(0, 0, 160, 160).data; const o = [];
+    for (let v = 0; v < 160; v += 2) for (let u = 0; u < 160; u += 2) { const i = (v * 160 + u) * 4; if (d[i + 3] < 255) continue; const a = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2]; if (!a || a === 0xff0000 || a === 0xffff00) continue; o.push(u - 80, v - 80, a); }
+    const s = Int32Array.from(o); wk.postMessage({ s }, [s.buffer]);
+    if (pend.length && cd('guarda', 5000)) { try { let T = JSON.parse(localStorage.getItem('__jmCueva') || '[]'); const k = +(localStorage.getItem('__jmCuevaEnv') || 0); T = T.slice(Math.min(k, T.length)).concat(pend); pend = []; localStorage.setItem('__jmCueva', JSON.stringify(T.slice(-5000))); localStorage.setItem('__jmCuevaEnv', '0'); if (S.pos) localStorage.setItem('__jmCuevaPos', [S.pos.x, S.pos.y, S.pos.z].join(',')); } catch (e) {} }
   }
 
   /* ---------- botón ---------- */
@@ -181,11 +174,11 @@
   let ocupado = false;
   async function tick() {
     if (ocupado) return; ocupado = true;
-    try { const yo = charName(); if (yo === YO_FOLLOW || yo === LIDER) hmm(); if (S.on) { if (yo === YO_FOLLOW) seguir(); else if (yo === LIDER && cd('libera', 3000)) libera(); } if (cd('pinta', 1000)) pinta(); if (cd('loot', 2500)) pintaLoot(); if (cd('viva', 5000)) sinCompartir(); }
+    try { const yo = charName(); if (yo === YO_FOLLOW || yo === LIDER) hmm(); if (S.on) { if (yo === YO_FOLLOW) seguir(); else if (yo === LIDER) { if (cd('libera', 3000)) libera(); if (cd('rastro', 1000)) rastro(); } } if (cd('pinta', 1000)) pinta(); if (cd('loot', 2500)) pintaLoot(); if (cd('viva', 5000)) sinCompartir(); }
     catch (e) { S.err = String(e); } finally { ocupado = false; }
   }
   const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),200)'], { type: 'text/javascript' })));
   w.onmessage = tick;
-  S.stop = () => { w.terminate(); bt.remove(); lb.remove(); };
+  S.stop = () => { w.terminate(); if (wk) wk.terminate(); bt.remove(); lb.remove(); };
   S.L('v' + VER + ' activa'); console.log('[Minibia Seguir JM] v' + VER + ' activa');
 })();
