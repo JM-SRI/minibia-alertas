@@ -1,0 +1,114 @@
+// Minibia SEGUIR JM — v1.0.0 (18-12-2026, CEO: dragones en party, «que vaya encima de ella, no al lado»).
+// En DON RASCADITAS: sigue a Lady Flow y se pone en SU MISMA casilla; si sale un bicho en Battle y no tiene objetivo, F1 (ataca al más cercano).
+//   Si Lady desaparece de pantalla (escalera/agujero), va a la última casilla donde la vio.
+// En LADY FLOW: no toca nada; solo intenta saber su posición (minimapa vs mapa guardado del juego) y la apunta para aprender la cueva.
+// Botón abajo a la derecha: SEGUIR ON/OFF (se guarda). No envía nada fuera.
+(() => {
+  const VER = '1.0.0';
+  if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
+  const LIDER = 'Lady Flow', YO_FOLLOW = 'Don Rascaditas';
+  const S = window.__jmSeguir = { VER, log: [], on: localStorage.getItem('__jmSeguirOn') !== '0', pos: null, n: { paso: 0, clic: 0, atk: 0 } };
+  S.L = m => { S.log.push(new Date().toTimeString().slice(0, 8) + ' ' + m); if (S.log.length > 60) S.log.shift(); };
+  const charName = () => { const e = document.querySelector('.character-select-row.selected .character-select-name'); return e ? e.textContent.trim() : ''; };
+  const KC = { F1: 112, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
+  const press = k => { const o = { key: k, code: k, keyCode: KC[k], which: KC[k], bubbles: true, cancelable: true, view: window }; document.body.dispatchEvent(new KeyboardEvent('keydown', o)); setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keyup', o)), 40); };
+  function clickAt(el, x, y) {
+    const pv = (t, b) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: b, pointerId: 1, pointerType: 'mouse', isPrimary: true }));
+    const ev = (t, b) => el.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: b, view: window }));
+    pv('pointerdown', 1); ev('mousedown', 1); setTimeout(() => { pv('pointerup', 0); ev('mouseup', 0); ev('click', 0); }, 50);
+  }
+  const screenClick = (dx, dy) => { const s = document.getElementById('screen'); const r = s.getBoundingClientRect(); const T = r.width / 15; clickAt(s, r.x + (7.5 + dx) * T, r.y + (5.5 + dy) * T); };
+  const last = {}; const cd = (k, ms) => { const t = Date.now(); if (t - (last[k] || 0) < ms) return false; last[k] = t; return true; };
+
+  // dónde está Lady respecto a mí, en casillas (por las etiquetas de nombre que pinta el juego)
+  function offset(yo, otro) {
+    const cw = document.getElementById('canvas-id'), sc = document.getElementById('screen'); if (!cw || !sc) return null;
+    const T = sc.getBoundingClientRect().width / 15;
+    const all = [...cw.querySelectorAll('div,span')].filter(e => !e.children.length && e.offsetParent && e.textContent.trim().length < 30);
+    const a = all.find(e => e.textContent.trim() === yo), b = all.find(e => e.textContent.trim() === otro); if (!a) return null; if (!b) return { fuera: true };
+    const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+    return { dx: Math.round((rb.x + rb.width / 2 - ra.x - ra.width / 2) / T), dy: Math.round((rb.y - ra.y) / T) };
+  }
+  const battle = () => [...document.querySelectorAll('#battle-window .battle-window-target-wrapper')].filter(w => w.offsetParent && getComputedStyle(w).display !== 'none');
+  const nm = w => ((w.querySelector('.battle-window-target-title') || {}).textContent || w.textContent || '').trim();
+  const esJugador = w => /\b(Lady Flow|Don Rascaditas|Matadorr|Best Mage)\b/.test(w.textContent) || /\[\d{1,4}\]/.test(w.textContent) || !!w.querySelector('[class*=skull],[class*=party],[class*=guild]');
+
+  let visto = null;
+  function seguir() {
+    const o = offset(YO_FOLLOW, LIDER); if (!o) return;
+    // pegar: bicho en Battle y sin objetivo → F1
+    const ms = battle().filter(w => !esJugador(w)), tg = battle().some(w => /red/i.test(w.style.border || ''));
+    if (ms.length && !tg && cd('atk', 900)) { press('F1'); S.n.atk++; S.L('ataco (' + ms.map(nm).slice(0, 3).join(', ') + ')'); }
+    if (o.fuera) {
+      if (visto && Date.now() - visto.t < 8000 && cd('perdida', 1500)) { screenClick(visto.dx, visto.dy); S.n.clic++; S.L('Lady fuera de vista → voy a donde estaba (' + visto.dx + ',' + visto.dy + ')'); visto = null; }
+      return;
+    }
+    visto = { dx: o.dx, dy: o.dy, t: Date.now() };
+    if (!o.dx && !o.dy) return;                                       // encima de ella: perfecto
+    if (Math.abs(o.dx) <= 1 && Math.abs(o.dy) <= 1) {                 // pegada: un paso con flechas
+      if (cd('paso', 250)) { press(o.dx > 0 ? 'ArrowRight' : o.dx < 0 ? 'ArrowLeft' : o.dy > 0 ? 'ArrowDown' : 'ArrowUp'); S.n.paso++; }
+      return;
+    }
+    if (cd('clic', 500)) { screenClick(o.dx, o.dy); S.n.clic++; }    // lejos: clic en su casilla y anda el juego
+  }
+
+  /* ---------- LADY: posición para aprender la cueva ---------- */
+  const M = new Map(); let mapaT = 0;
+  async function loadMap() {
+    const db = await new Promise((r, j) => { const q = indexedDB.open('game'); q.onsuccess = () => r(q.result); q.onerror = () => j(q.error); });
+    const all = await new Promise(r => { const q = db.transaction('minimap', 'readonly').objectStore('minimap').getAll(); q.onsuccess = () => r(q.result); q.onerror = () => r([]); });
+    M.clear(); for (const a of all) M.set(String(a.chunk), a.data); mapaT = Date.now();
+  }
+  const px = (x, y, z) => { const d = M.get(Math.floor(x / 128) + '.' + Math.floor(y / 128) + '.' + z); if (!d) return -1; const i = ((y % 128) * 128 + (x % 128)) * 4; return (d.data[i] << 16) | (d.data[i + 1] << 8) | d.data[i + 2]; };
+  const cv = document.createElement('canvas'); cv.width = 160; cv.height = 160; const cx = cv.getContext('2d', { willReadFrequently: true });
+  const samp = () => { const mm = document.getElementById('minimap'); if (!mm) return []; cx.drawImage(mm, 0, 0); const d = cx.getImageData(0, 0, 160, 160).data; const o = []; for (let v = 0; v < 160; v += 2) for (let u = 0; u < 160; u += 2) { const i = (v * 160 + u) * 4; if (d[i + 3] < 255) continue; const a = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2]; if (!a || a === 0xff0000 || a === 0xffff00) continue; o.push([u - 80, v - 80, a]); } return o; };
+  function prueba(Sm, x, y, z, tope) { let ok = 0, mal = 0; for (const [du, dv, a] of Sm) { const q = px(x + du, y + dv, z); if (q <= 0) continue; if (q === a) ok++; else if (++mal > tope) return 0; } const n = ok + mal; return n > 50 ? ok / n : 0; }
+  function local(p, rad, zs) { const Sm = samp(); let b = { sc: 0 }; for (const z of zs) for (let x = p.x - rad; x <= p.x + rad; x++) for (let y = p.y - rad; y <= p.y + rad; y++) { const sc = prueba(Sm, x, y, z, Sm.length * 0.1); if (sc > b.sc) b = { x, y, z, sc }; } return b; }
+  let buscando = false;
+  async function global() {   // una vez: todo el mapa guardado, a trozos para no congelar la pestaña
+    if (buscando) return; buscando = true; S.L('busco mi posición en todo el mapa guardado…');
+    try {
+      await loadMap(); const Sm = samp(); if (Sm.length < 200) { S.L('minimapa casi vacío'); return; }
+      const pre = Sm.filter((_, i) => i % Math.max(1, Math.floor(Sm.length / 80)) === 0);
+      let b = { sc: 0 };
+      for (const k of M.keys()) {
+        const [cX, cY, z] = k.split('.').map(Number);
+        for (let x = cX * 128; x < cX * 128 + 128; x++) for (let y = cY * 128; y < cY * 128 + 128; y++) {
+          let ok = 0, mal = 0; for (const [du, dv, a] of pre) { const q = px(x + du, y + dv, z); if (q <= 0) continue; if (q === a) ok++; else if (++mal > 6) break; }
+          if (mal > 6 || ok < 30) continue;
+          const sc = prueba(Sm, x, y, z, Sm.length * 0.1); if (sc > b.sc) b = { x, y, z, sc };
+        }
+        await new Promise(r => setTimeout(r, 0));
+      }
+      if (b.sc > 0.9) { S.pos = b; S.L('posición ' + b.x + ',' + b.y + ',' + b.z + ' (' + Math.round(b.sc * 100) + '%)'); } else S.L('no me encuentro en el mapa guardado (mejor ' + Math.round(b.sc * 100) + '%) — reintento en 1 min');
+    } catch (e) { S.L('error buscando: ' + e); } finally { buscando = false; last.global = Date.now(); }
+  }
+  function rastro() {
+    if (!S.pos) { if (Date.now() - (last.global || 0) > 60000) global(); return; }
+    if (Date.now() - mapaT > 120000) loadMap();
+    let b = local(S.pos, 3, [S.pos.z]); if (b.sc < 0.85) b = local(S.pos, 10, [S.pos.z - 1, S.pos.z, S.pos.z + 1]);
+    if (b.sc < 0.85) { S.pos = null; S.L('me he perdido → busco otra vez'); return; }
+    if (b.x !== S.pos.x || b.y !== S.pos.y || b.z !== S.pos.z) {
+      try { const T = JSON.parse(localStorage.getItem('__jmCueva') || '[]'); T.push([Date.now(), b.x, b.y, b.z]); if (T.length > 20000) T.splice(0, T.length - 20000); localStorage.setItem('__jmCueva', JSON.stringify(T)); localStorage.setItem('__jmCuevaPos', [b.x, b.y, b.z].join(',')); } catch (e) {}
+    }
+    S.pos = b;
+  }
+
+  /* ---------- botón ---------- */
+  const bt = document.createElement('div');
+  bt.style.cssText = 'position:fixed;right:8px;bottom:8px;z-index:2147483000;font:bold 12px system-ui,sans-serif;padding:4px 10px;border-radius:6px;cursor:pointer;user-select:none;color:#fff';
+  const pinta = () => { const yo = charName(); bt.style.display = yo === YO_FOLLOW || yo === LIDER ? '' : 'none'; bt.textContent = (yo === LIDER ? '🗺️ GRABAR CUEVA ' : '👣 SEGUIR A LADY ') + (S.on ? 'ON' : 'OFF') + (yo === LIDER && S.pos ? ' · ' + S.pos.x + ',' + S.pos.y + ',' + S.pos.z : ''); bt.style.background = S.on ? '#1a7f37' : '#8a1c1c'; };
+  bt.onclick = () => { S.on = !S.on; localStorage.setItem('__jmSeguirOn', S.on ? '1' : '0'); S.L(S.on ? 'ON' : 'OFF'); pinta(); };
+  document.body.appendChild(bt);
+
+  let ocupado = false;
+  async function tick() {
+    if (ocupado) return; ocupado = true;
+    try { const yo = charName(); if (S.on) { if (yo === YO_FOLLOW) seguir(); else if (yo === LIDER && cd('rastro', 1000)) rastro(); } if (cd('pinta', 1000)) pinta(); }
+    catch (e) { S.err = String(e); } finally { ocupado = false; }
+  }
+  const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),200)'], { type: 'text/javascript' })));
+  w.onmessage = tick;
+  S.stop = () => { w.terminate(); bt.remove(); };
+  S.L('v' + VER + ' activa'); console.log('[Minibia Seguir JM] v' + VER + ' activa');
+})();
