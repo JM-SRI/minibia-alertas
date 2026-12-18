@@ -1,4 +1,5 @@
-// Minibia SEGUIR JM — v1.5.0 (18-12-2026, lista del CEO): el botón deja la Loot List como él quiere para CAVE DRAGONS — marca SI, desmarca NO, y no toca ningún objeto que no suelte el Cave Dragon.
+// Minibia SEGUIR JM — v1.6.0 (18-12-2026): (1) GRABAR CUEVA ligero: escucha cuándo el juego guarda un trozo de minimapa (IndexedDB 'minimap') y solo busca la posición en ESE trozo; luego sigue con búsquedas de 3 casillas. (2) Loot: ya no necesita el título «Loot List»: vale cualquier casilla/interruptor visible cuya fila diga un objeto del Cave Dragon.
+// v1.5.0 (18-12-2026, lista del CEO): el botón deja la Loot List como él quiere para CAVE DRAGONS — marca SI, desmarca NO, y no toca ningún objeto que no suelte el Cave Dragon.
 // v1.4.0 (18-12-2026): con Settings → Automations → Loot List abierto sale un botón «✅ MARCAR TODO EL LOOT» que marca todas las casillas sin marcar de esa lista.
 // v1.3.1 (18-12-2026): APAGADA la búsqueda global de posición de Lady (comía un núcleo y el PC iba lento).
 // v1.3.0 (18-12-2026): Don pega AL MISMO bicho que Lady: el más herido de Battle (el que ella está bajando); cambia si otro está 10 puntos más bajo.
@@ -10,7 +11,7 @@
 // En LADY FLOW: no toca nada; solo intenta saber su posición (minimapa vs mapa guardado del juego) y la apunta para aprender la cueva.
 // Botón abajo a la derecha: SEGUIR ON/OFF (se guarda). No envía nada fuera.
 (() => {
-  const VER = '1.5.0';
+  const VER = '1.6.0';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', YO_FOLLOW = 'Don Rascaditas';
   const S = window.__jmSeguir = { VER, log: [], on: localStorage.getItem('__jmSeguirOn') !== '0', pos: null, n: { paso: 0, clic: 0, atk: 0 } };
@@ -86,31 +87,39 @@
   }
   const px = (x, y, z) => { const d = M.get(Math.floor(x / 128) + '.' + Math.floor(y / 128) + '.' + z); if (!d) return -1; const i = ((y % 128) * 128 + (x % 128)) * 4; return (d.data[i] << 16) | (d.data[i + 1] << 8) | d.data[i + 2]; };
   const cv = document.createElement('canvas'); cv.width = 160; cv.height = 160; const cx = cv.getContext('2d', { willReadFrequently: true });
-  const samp = () => { const mm = document.getElementById('minimap'); if (!mm) return []; cx.drawImage(mm, 0, 0); const d = cx.getImageData(0, 0, 160, 160).data; const o = []; for (let v = 0; v < 160; v += 2) for (let u = 0; u < 160; u += 2) { const i = (v * 160 + u) * 4; if (d[i + 3] < 255) continue; const a = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2]; if (!a || a === 0xff0000 || a === 0xffff00) continue; o.push([u - 80, v - 80, a]); } return o; };
+  const samp = (st = 2) => { const mm = document.getElementById('minimap'); if (!mm) return []; cx.drawImage(mm, 0, 0); const d = cx.getImageData(0, 0, 160, 160).data; const o = []; for (let v = 0; v < 160; v += st) for (let u = 0; u < 160; u += st) { const i = (v * 160 + u) * 4; if (d[i + 3] < 255) continue; const a = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2]; if (!a || a === 0xff0000 || a === 0xffff00) continue; o.push([u - 80, v - 80, a]); } return o; };
   function prueba(Sm, x, y, z, tope) { let ok = 0, mal = 0; for (const [du, dv, a] of Sm) { const q = px(x + du, y + dv, z); if (q <= 0) continue; if (q === a) ok++; else if (++mal > tope) return 0; } const n = ok + mal; return n > 50 ? ok / n : 0; }
-  function local(p, rad, zs) { const Sm = samp(); let b = { sc: 0 }; for (const z of zs) for (let x = p.x - rad; x <= p.x + rad; x++) for (let y = p.y - rad; y <= p.y + rad; y++) { const sc = prueba(Sm, x, y, z, Sm.length * 0.1); if (sc > b.sc) b = { x, y, z, sc }; } return b; }
+  function local(p, rad, zs) { const Sm = samp(4); let b = { sc: 0 }; for (const z of zs) for (let x = p.x - rad; x <= p.x + rad; x++) for (let y = p.y - rad; y <= p.y + rad; y++) { const sc = prueba(Sm, x, y, z, Sm.length * 0.1); if (sc > b.sc) b = { x, y, z, sc }; } return b; }
+  // el juego guarda el minimapa por trozos de 128x128: si guarda uno, estamos en él
+  const hot = new Map();
+  try {
+    const P = IDBObjectStore.prototype;
+    if (!P.__jmHook) { const op = P.put; P.put = function (v) { try { if (this.name === 'minimap' && v) { const f = window.__jmSeguir && window.__jmSeguir._mm; if (f) { if (v.chunk != null && v.data) f(String(v.chunk), v.data); else if (arguments[1] != null) f(String(arguments[1]), v.data || v); } } } catch (e) {} return op.apply(this, arguments); }; P.__jmHook = 1; }
+  } catch (e) {}
+  S._mm = (k, d) => { M.set(k, d); hot.set(k, Date.now()); };
   let buscando = false;
-  async function global() {   // una vez: todo el mapa guardado, a trozos para no congelar la pestaña
-    if (buscando) return; buscando = true; S.L('busco mi posición en todo el mapa guardado…');
+  async function global() {
+    if (buscando) return; buscando = true;
     try {
-      await loadMap(); const Sm = samp(); if (Sm.length < 200) { S.L('minimapa casi vacío'); return; }
-      const pre = Sm.filter((_, i) => i % Math.max(1, Math.floor(Sm.length / 80)) === 0);
+      if (!mapaT) await loadMap();
+      const Sm = samp(); if (Sm.length < 150) return;
+      const pre = Sm.filter((_, i) => i % Math.max(1, Math.floor(Sm.length / 60)) === 0);
+      const keys = [...hot.entries()].filter(([, t]) => Date.now() - t < 180000).map(([k]) => k);
+      if (!keys.length) { if (Date.now() - (last.avisoHot || 0) > 60000) { last.avisoHot = Date.now(); S.L('esperando a que el juego guarde el minimapa de esta zona…'); } return; }
       let b = { sc: 0 };
-      for (const k of M.keys()) {
+      for (const k of keys) {
         const [cX, cY, z] = k.split('.').map(Number);
-        for (let x = cX * 128; x < cX * 128 + 128; x++) for (let y = cY * 128; y < cY * 128 + 128; y++) {
-          let ok = 0, mal = 0; for (const [du, dv, a] of pre) { const q = px(x + du, y + dv, z); if (q <= 0) continue; if (q === a) ok++; else if (++mal > 6) break; }
-          if (mal > 6 || ok < 30) continue;
+        for (let x = cX * 128; x < cX * 128 + 128; x++) { for (let y = cY * 128; y < cY * 128 + 128; y++) {
+          let ok = 0, mal = 0; for (const [du, dv, a] of pre) { const q = px(x + du, y + dv, z); if (q <= 0) continue; if (q === a) ok++; else if (++mal > 4) break; }
+          if (mal > 4 || ok < 25) continue;
           const sc = prueba(Sm, x, y, z, Sm.length * 0.1); if (sc > b.sc) b = { x, y, z, sc };
-        }
-        await new Promise(r => setTimeout(r, 0));
+        } if (x % 16 === 15) await new Promise(r => setTimeout(r, 0)); }
       }
-      if (b.sc > 0.9) { S.pos = b; S.L('posición ' + b.x + ',' + b.y + ',' + b.z + ' (' + Math.round(b.sc * 100) + '%)'); } else S.L('no me encuentro en el mapa guardado (mejor ' + Math.round(b.sc * 100) + '%) — reintento en 1 min');
+      if (b.sc > 0.9) { S.pos = b; S.L('posición ' + b.x + ',' + b.y + ',' + b.z + ' (' + Math.round(b.sc * 100) + '%)'); }
     } catch (e) { S.L('error buscando: ' + e); } finally { buscando = false; last.global = Date.now(); }
   }
   function rastro() {
-    if (!S.pos) return;   // v1.3.1: sin búsqueda global (pesaba demasiado)
-    if (Date.now() - mapaT > 120000) loadMap();
+    if (!S.pos) { if (Date.now() - (last.global || 0) > 20000) global(); return; }
     let b = local(S.pos, 3, [S.pos.z]); if (b.sc < 0.85) b = local(S.pos, 10, [S.pos.z - 1, S.pos.z, S.pos.z + 1]);
     if (b.sc < 0.85) { S.pos = null; S.L('me he perdido → busco otra vez'); return; }
     if (b.x !== S.pos.x || b.y !== S.pos.y || b.z !== S.pos.z) {
@@ -136,29 +145,27 @@
   const lb = document.createElement('div');
   lb.style.cssText = 'position:fixed;right:8px;bottom:40px;z-index:2147483001;font:bold 13px system-ui,sans-serif;padding:6px 12px;border-radius:6px;cursor:pointer;background:#b8860b;color:#fff;display:none';
   document.body.appendChild(lb);
-  function lootPanel() {
-    const t = [...document.querySelectorAll('div,section,h1,h2,h3,h4,span,button,li')].find(e => e.offsetParent && !e.children.length && /^\s*loot\s*list\s*$/i.test(e.textContent));
-    if (!t) return null;
-    let c = t; for (let i = 0; i < 8 && c; i++) { c = c.parentElement; if (c && c.querySelectorAll('input[type=checkbox]').length >= 3) return c; }
-    return null;
-  }
-  function casillas(c) { return [...c.querySelectorAll('input[type=checkbox]')].filter(x => x.offsetParent || (x.parentElement && x.parentElement.offsetParent)); }
+  const CAJA = 'input[type=checkbox],[role=checkbox],[role=switch],[aria-checked]';
+  function lootPanel() { return document.body; }
+  const marcado = x => x.matches('input') ? x.checked : x.getAttribute('aria-checked') != null ? x.getAttribute('aria-checked') === 'true' : /\b(checked|active|on|selected|enabled)\b/i.test(x.className || '');
+  function casillas() { return [...document.querySelectorAll(CAJA)].filter(x => (x.offsetParent || (x.parentElement && x.parentElement.offsetParent)) && !x.closest('#battle-window')); }
   const SI = ['gold coin', 'small ruby', 'green dragon scale', 'burst arrow', 'knight legs', 'dragon hammer', 'serpent sword', 'knight armor', 'small diamond', 'dragonbone staff', 'dragon shield', 'royal helmet', 'cave dragon shield', 'cave dragon trophy'];
   const NO = ['dragon ham', 'steel shield', 'crossbow', 'longsword', 'steel helmet', 'broadsword', 'plate legs', 'double axe', 'wand of dragonbreath', 'life crystal'];
   const norm = t => String(t || '').toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
   function nombreDe(x) {   // texto de la fila de la casilla (la fila más pequeña que tenga texto)
     if (x.id) { const l = document.querySelector('label[for="' + x.id + '"]'); if (l && norm(l.textContent)) return norm(l.textContent); }
-    let e = x; for (let i = 0; i < 4 && e; i++) { e = e.parentElement; if (e && norm(e.textContent) && e.querySelectorAll('input[type=checkbox]').length === 1) return norm(e.textContent); }
+    let e = x; for (let i = 0; i < 4 && e; i++) { e = e.parentElement; if (e && norm(e.textContent) && e.querySelectorAll(CAJA).length === 1) return norm(e.textContent); }
     return '';
   }
-  const quiero = n => SI.includes(n) ? true : NO.includes(n) ? false : null;
-  function plan(c) { const r = []; for (const x of casillas(c)) { const q = quiero(nombreDe(x)); if (q !== null && x.checked !== q) r.push([x, q]); } return r; }
-  function pintaLoot() { const c = lootPanel(); if (!c) { lb.style.display = 'none'; return; } const cs = casillas(c), vistos = cs.filter(x => quiero(nombreDe(x)) !== null).length, p = plan(c).length; lb.style.display = ''; lb.textContent = p ? '🐉 LOOT CAVE DRAGON: cambiar ' + p + ' (de ' + vistos + ' encontrados)' : '🐉 LOOT CAVE DRAGON: listo (' + vistos + ' de 24)'; }
-  lb.onclick = () => { const c = lootPanel(); if (!c) return; let n = 0; for (const [x, q] of plan(c)) { x.click(); if (x.checked !== q) { x.checked = q; x.dispatchEvent(new Event('input', { bubbles: true })); x.dispatchEvent(new Event('change', { bubbles: true })); } n++; } S.L('loot cave dragon: cambiadas ' + n); try { localStorage.setItem('__jmLootMarcado', new Date().toISOString() + ' ' + n); } catch (e) {} pintaLoot(); };
+  const TODOS = [...SI, ...NO].sort((a, b) => b.length - a.length);
+  const quiero = n => { if (!n || n.length > 60) return null; const h = TODOS.find(t => (' ' + n + ' ').includes(' ' + t + ' ') || (' ' + n + ' ').includes(' ' + t + 's ')); return h ? SI.includes(h) : null; };
+  function plan(c) { const r = []; for (const x of casillas(c)) { const q = quiero(nombreDe(x)); if (q !== null && marcado(x) !== q) r.push([x, q]); } return r; }
+  function pintaLoot() { const c = lootPanel(); if (!c) { lb.style.display = 'none'; return; } const cs = casillas(c), vistos = cs.filter(x => quiero(nombreDe(x)) !== null).length; if (!vistos) { lb.style.display = 'none'; return; } const p = plan(c).length; lb.style.display = ''; lb.textContent = p ? '🐉 LOOT CAVE DRAGON: cambiar ' + p + ' (de ' + vistos + ' encontrados)' : '🐉 LOOT CAVE DRAGON: listo (' + vistos + ' de 24)'; }
+  lb.onclick = () => { const c = lootPanel(); if (!c) return; let n = 0; for (const [x, q] of plan(c)) { x.click(); if (x.matches('input') && x.checked !== q) { x.checked = q; x.dispatchEvent(new Event('input', { bubbles: true })); x.dispatchEvent(new Event('change', { bubbles: true })); } n++; } S.L('loot cave dragon: cambiadas ' + n); try { localStorage.setItem('__jmLootMarcado', new Date().toISOString() + ' ' + n); } catch (e) {} pintaLoot(); };
   let ocupado = false;
   async function tick() {
     if (ocupado) return; ocupado = true;
-    try { const yo = charName(); if (yo === YO_FOLLOW || yo === LIDER) hmm(); if (S.on) { if (yo === YO_FOLLOW) seguir(); else if (yo === LIDER && cd('rastro', 1000)) rastro(); } if (cd('pinta', 1000)) { pinta(); pintaLoot(); } }
+    try { const yo = charName(); if (yo === YO_FOLLOW || yo === LIDER) hmm(); if (S.on) { if (yo === YO_FOLLOW) seguir(); else if (yo === LIDER && cd('rastro', 1000)) rastro(); } if (cd('pinta', 1000)) pinta(); if (cd('loot', 2500)) pintaLoot(); }
     catch (e) { S.err = String(e); } finally { ocupado = false; }
   }
   const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),200)'], { type: 'text/javascript' })));
