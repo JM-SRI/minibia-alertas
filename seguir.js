@@ -1,4 +1,5 @@
-// Minibia SEGUIR JM — v1.7.1 (18-12-2026): si en 45 s el juego no guarda minimapa, el Worker busca en TODO el mapa guardado (fuera del juego). Mientras no hay posición, el estado va en el latido (campo p).
+// Minibia SEGUIR JM — v1.7.2 (18-12-2026): búsqueda en todo el mapa ACOTADA: solo los trozos que contienen el color más raro del minimapa actual (y sus vecinos); si falla, no reintenta hasta 5 min.
+// v1.7.1 (18-12-2026): si en 45 s el juego no guarda minimapa, el Worker busca en TODO el mapa guardado (fuera del juego). Mientras no hay posición, el estado va en el latido (campo p).
 // v1.7.0 (18-12-2026, CEO «ve grabando todo el hunt»): GRABAR la cueva otra vez, pero la búsqueda de posición va en un Worker aparte (fuera del hilo del juego). La página solo copia el minimapa (160x160) una vez por segundo.
 // v1.6.4 (18-12-2026): el corte de compartir-pestaña solo en LADY; Don puede volver a usar «Tapada» (tapado/minimizado no pinta el juego y no ve a Lady).
 // v1.6.3 (18-12-2026, CEO «libérame a tope Lady»): en Lady el botón es MODO DRAGÓN: con ON mata del todo la caza de larvas (Worker, mapa de calor, rastro de 8.000 pasos que se reescribía en cada paso) y no la deja volver.
@@ -17,7 +18,7 @@
 // En LADY FLOW: no toca nada; solo intenta saber su posición (minimapa vs mapa guardado del juego) y la apunta para aprender la cueva.
 // Botón abajo a la derecha: SEGUIR ON/OFF (se guarda). No envía nada fuera.
 (() => {
-  const VER = '1.7.1';
+  const VER = '1.7.2';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', YO_FOLLOW = 'Don Rascaditas';
   const S = window.__jmSeguir = { VER, log: [], on: localStorage.getItem('__jmSeguirOn') !== '0', pos: null, n: { paso: 0, clic: 0, atk: 0 } };
@@ -86,13 +87,17 @@
 
   /* ---------- LADY: posición para aprender la cueva (v1.7.0: todo el cálculo en un Worker) ---------- */
   const WK = `
-    const M = new Map(), hot = new Map(); let pos = null, listo = false, ultG = 0; const t0 = Date.now();
+    const M = new Map(), hot = new Map(); let pos = null, listo = false, ultG = 0, espera = 15000; const t0 = Date.now();
     const px = (x, y, z) => { const d = M.get(Math.floor(x / 128) + '.' + Math.floor(y / 128) + '.' + z); if (!d) return -1; const i = ((y % 128) * 128 + (x % 128)) * 4; return (d[i] << 16) | (d[i + 1] << 8) | d[i + 2]; };
     function prueba(Sm, x, y, z, tope) { let ok = 0, mal = 0; for (let i = 0; i < Sm.length; i += 3) { const q = px(x + Sm[i], y + Sm[i + 1], z); if (q <= 0) continue; if (q === Sm[i + 2]) ok++; else if (++mal > tope) return 0; } const n = ok + mal; return n > 50 ? ok / n : 0; }
     function local(Sm, p, rad, zs) { let b = { sc: 0 }; const t = Sm.length / 3 * 0.1; for (const z of zs) for (let x = p.x - rad; x <= p.x + rad; x++) for (let y = p.y - rad; y <= p.y + rad; y++) { const sc = prueba(Sm, x, y, z, t); if (sc > b.sc) b = { x, y, z, sc }; } return b; }
     function global(Sm) {
       const pre = []; const paso = Math.max(1, Math.floor(Sm.length / 3 / 60)); for (let i = 0; i < Sm.length; i += 3 * paso) pre.push(Sm[i], Sm[i + 1], Sm[i + 2]);
-      let ks = [...hot.entries()].filter(([, t]) => Date.now() - t < 300000).map(([k]) => k); if (!ks.length) { if (Date.now() - t0 < 45000) return { sc: 0, espera: 1 }; ks = [...M.keys()]; postMessage({ log: 'busco en todo el mapa (' + ks.length + ' trozos)…' }); }
+      let ks = [...hot.entries()].filter(([, t]) => Date.now() - t < 300000).map(([k]) => k); if (!ks.length) { if (Date.now() - t0 < 45000) return { sc: 0, espera: 1 }; const cnt = new Map(); for (let i = 2; i < Sm.length; i += 3) cnt.set(Sm[i], (cnt.get(Sm[i]) || 0) + 1);
+        const raros = [...cnt.entries()].filter(([, n]) => n >= 3).sort((a, b) => a[1] - b[1]).slice(0, 2).map(([c]) => c);
+        const cand = new Set();
+        for (const [k, d] of M) { let ok = 0; for (const c of raros) { const r = (c >> 16) & 255, g = (c >> 8) & 255, bl = c & 255; for (let i = 0; i < d.length; i += 4) if (d[i] === r && d[i + 1] === g && d[i + 2] === bl) { ok++; break; } } if (ok === raros.length) { const [a, b2, z] = k.split('.').map(Number); for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) { const kk = (a + dx) + '.' + (b2 + dy) + '.' + z; if (M.has(kk)) cand.add(kk); } } }
+        ks = [...cand]; postMessage({ log: 'busco en ' + ks.length + ' de ' + M.size + ' trozos' }); }
       let b = { sc: 0 }; const t = Sm.length / 3 * 0.1;
       for (const k of ks) { const [cX, cY, z] = k.split('.').map(Number);
         for (let x = cX * 128; x < cX * 128 + 128; x++) for (let y = cY * 128; y < cY * 128 + 128; y++) {
@@ -107,7 +112,7 @@
       if (m.k) { M.set(m.k, m.d); hot.set(m.k, Date.now()); return; }
       if (!m.s || !listo) return; const Sm = m.s; if (Sm.length < 450) return;
       if (pos) { let b = local(Sm, pos, 3, [pos.z]); if (b.sc < 0.85) b = local(Sm, pos, 10, [pos.z - 1, pos.z, pos.z + 1]); if (b.sc < 0.85) { pos = null; postMessage({ log: 'me he perdido → busco otra vez' }); return; } pos = b; postMessage({ pos }); return; }
-      if (Date.now() - ultG < 15000) return; ultG = Date.now(); const b = global(Sm);
+      if (Date.now() - ultG < espera) return; ultG = Date.now(); const b = global(Sm); espera = b.sc > 0.9 || b.espera ? 15000 : 300000;
       if (b.sc > 0.9) { pos = b; postMessage({ pos, log: 'posición ' + b.x + ',' + b.y + ',' + b.z }); } else if (b.espera) postMessage({ log: 'esperando a que el juego guarde el minimapa de esta zona…' });
     };`;
   let wk = null, pend = [];
