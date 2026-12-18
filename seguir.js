@@ -1,4 +1,5 @@
-// Minibia SEGUIR JM — v1.6.0 (18-12-2026): (1) GRABAR CUEVA ligero: escucha cuándo el juego guarda un trozo de minimapa (IndexedDB 'minimap') y solo busca la posición en ESE trozo; luego sigue con búsquedas de 3 casillas. (2) Loot: ya no necesita el título «Loot List»: vale cualquier casilla/interruptor visible cuya fila diga un objeto del Cave Dragon.
+// Minibia SEGUIR JM — v1.6.1 (18-12-2026, CEO: «quítame lo de compartiendo, revienta el juego»): corta el compartir-pestaña (Tapada) al cargar y cada 5 s.
+// v1.6.0 (18-12-2026): (1) GRABAR CUEVA ligero: escucha cuándo el juego guarda un trozo de minimapa (IndexedDB 'minimap') y solo busca la posición en ESE trozo; luego sigue con búsquedas de 3 casillas. (2) Loot: ya no necesita el título «Loot List»: vale cualquier casilla/interruptor visible cuya fila diga un objeto del Cave Dragon.
 // v1.5.0 (18-12-2026, lista del CEO): el botón deja la Loot List como él quiere para CAVE DRAGONS — marca SI, desmarca NO, y no toca ningún objeto que no suelte el Cave Dragon.
 // v1.4.0 (18-12-2026): con Settings → Automations → Loot List abierto sale un botón «✅ MARCAR TODO EL LOOT» que marca todas las casillas sin marcar de esa lista.
 // v1.3.1 (18-12-2026): APAGADA la búsqueda global de posición de Lady (comía un núcleo y el PC iba lento).
@@ -11,7 +12,7 @@
 // En LADY FLOW: no toca nada; solo intenta saber su posición (minimapa vs mapa guardado del juego) y la apunta para aprender la cueva.
 // Botón abajo a la derecha: SEGUIR ON/OFF (se guarda). No envía nada fuera.
 (() => {
-  const VER = '1.6.0';
+  const VER = '1.6.1';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', YO_FOLLOW = 'Don Rascaditas';
   const S = window.__jmSeguir = { VER, log: [], on: localStorage.getItem('__jmSeguirOn') !== '0', pos: null, n: { paso: 0, clic: 0, atk: 0 } };
@@ -162,10 +163,12 @@
   function plan(c) { const r = []; for (const x of casillas(c)) { const q = quiero(nombreDe(x)); if (q !== null && marcado(x) !== q) r.push([x, q]); } return r; }
   function pintaLoot() { const c = lootPanel(); if (!c) { lb.style.display = 'none'; return; } const cs = casillas(c), vistos = cs.filter(x => quiero(nombreDe(x)) !== null).length; if (!vistos) { lb.style.display = 'none'; return; } const p = plan(c).length; lb.style.display = ''; lb.textContent = p ? '🐉 LOOT CAVE DRAGON: cambiar ' + p + ' (de ' + vistos + ' encontrados)' : '🐉 LOOT CAVE DRAGON: listo (' + vistos + ' de 24)'; }
   lb.onclick = () => { const c = lootPanel(); if (!c) return; let n = 0; for (const [x, q] of plan(c)) { x.click(); if (x.matches('input') && x.checked !== q) { x.checked = q; x.dispatchEvent(new Event('input', { bubbles: true })); x.dispatchEvent(new Event('change', { bubbles: true })); } n++; } S.L('loot cave dragon: cambiadas ' + n); try { localStorage.setItem('__jmLootMarcado', new Date().toISOString() + ' ' + n); } catch (e) {} pintaLoot(); };
+  function sinCompartir() { for (const k of Object.keys(window)) { if (!/viva/i.test(k)) continue; const v = window[k]; if (v && typeof v.getTracks === 'function') { const vivos = v.getTracks().filter(t => t.readyState === 'live'); if (vivos.length) { vivos.forEach(t => t.stop()); S.L('compartir pestaña cortado (' + k + ')'); } } } }
+  sinCompartir();
   let ocupado = false;
   async function tick() {
     if (ocupado) return; ocupado = true;
-    try { const yo = charName(); if (yo === YO_FOLLOW || yo === LIDER) hmm(); if (S.on) { if (yo === YO_FOLLOW) seguir(); else if (yo === LIDER && cd('rastro', 1000)) rastro(); } if (cd('pinta', 1000)) pinta(); if (cd('loot', 2500)) pintaLoot(); }
+    try { const yo = charName(); if (yo === YO_FOLLOW || yo === LIDER) hmm(); if (S.on) { if (yo === YO_FOLLOW) seguir(); else if (yo === LIDER && cd('rastro', 1000)) rastro(); } if (cd('pinta', 1000)) pinta(); if (cd('loot', 2500)) pintaLoot(); if (cd('viva', 5000)) sinCompartir(); }
     catch (e) { S.err = String(e); } finally { ocupado = false; }
   }
   const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),200)'], { type: 'text/javascript' })));
