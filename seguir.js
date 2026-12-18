@@ -1,17 +1,18 @@
-// Minibia SEGUIR JM — v1.1.0 (18-12-2026): si al llegar a donde la vio sigue sin verla, usa la escalera de mano (clic derecho en su casilla) y luego la cuerda (F5 + su casilla); a los 20 s sin ella, pitido y quieto.
+// Minibia SEGUIR JM — v1.2.0 (18-12-2026): F8 HMM al bicho marcado cuando su vida en Battle baja del 25% (el dragón huye), en Lady y en Don, cada 2 s.
+// v1.1.0 (18-12-2026): si al llegar a donde la vio sigue sin verla, usa la escalera de mano (clic derecho en su casilla) y luego la cuerda (F5 + su casilla); a los 20 s sin ella, pitido y quieto.
 // v1.0.0 (18-12-2026, CEO: dragones en party, «que vaya encima de ella, no al lado»).
 // En DON RASCADITAS: sigue a Lady Flow y se pone en SU MISMA casilla; si sale un bicho en Battle y no tiene objetivo, F1 (ataca al más cercano).
 //   Si Lady desaparece de pantalla (escalera/agujero), va a la última casilla donde la vio.
 // En LADY FLOW: no toca nada; solo intenta saber su posición (minimapa vs mapa guardado del juego) y la apunta para aprender la cueva.
 // Botón abajo a la derecha: SEGUIR ON/OFF (se guarda). No envía nada fuera.
 (() => {
-  const VER = '1.1.0';
+  const VER = '1.2.0';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', YO_FOLLOW = 'Don Rascaditas';
   const S = window.__jmSeguir = { VER, log: [], on: localStorage.getItem('__jmSeguirOn') !== '0', pos: null, n: { paso: 0, clic: 0, atk: 0 } };
   S.L = m => { S.log.push(new Date().toTimeString().slice(0, 8) + ' ' + m); if (S.log.length > 60) S.log.shift(); };
   const charName = () => { const e = document.querySelector('.character-select-row.selected .character-select-name'); return e ? e.textContent.trim() : ''; };
-  const KC = { F1: 112, F5: 116, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
+  const KC = { F1: 112, F5: 116, F8: 119, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
   const press = k => { const o = { key: k, code: k, keyCode: KC[k], which: KC[k], bubbles: true, cancelable: true, view: window }; document.body.dispatchEvent(new KeyboardEvent('keydown', o)); setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keyup', o)), 40); };
   function clickAt(el, x, y) {
     const pv = (t, b) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: b, pointerId: 1, pointerType: 'mouse', isPrimary: true }));
@@ -116,10 +117,16 @@
   bt.onclick = () => { S.on = !S.on; localStorage.setItem('__jmSeguirOn', S.on ? '1' : '0'); S.L(S.on ? 'ON' : 'OFF'); pinta(); };
   document.body.appendChild(bt);
 
+  // HMM al que huye: bicho marcado (borde rojo) con su barra de vida en Battle <= 25%
+  function hmm() {
+    const t = battle().find(w => /red/i.test(w.style.border || '')); if (!t || esJugador(t)) return;
+    const hb = t.querySelector('.battle-window-target-stats-bar.health'); const pc = hb ? parseFloat(hb.style.width) : NaN;
+    if (pc > 0 && pc <= 25 && cd('hmm', 2000)) { press('F8'); S.n.hmm = (S.n.hmm || 0) + 1; S.L('HMM F8 → ' + nm(t) + ' al ' + pc + '%'); }
+  }
   let ocupado = false;
   async function tick() {
     if (ocupado) return; ocupado = true;
-    try { const yo = charName(); if (S.on) { if (yo === YO_FOLLOW) seguir(); else if (yo === LIDER && cd('rastro', 1000)) rastro(); } if (cd('pinta', 1000)) pinta(); }
+    try { const yo = charName(); if (yo === YO_FOLLOW || yo === LIDER) hmm(); if (S.on) { if (yo === YO_FOLLOW) seguir(); else if (yo === LIDER && cd('rastro', 1000)) rastro(); } if (cd('pinta', 1000)) pinta(); }
     catch (e) { S.err = String(e); } finally { ocupado = false; }
   }
   const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),200)'], { type: 'text/javascript' })));
