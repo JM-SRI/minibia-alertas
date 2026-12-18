@@ -1,14 +1,14 @@
 // Minibia Curación JM — Lady la baja de GitHub cada 3 min; Don la lee de su carpeta. Solo cura: lee vida y maná y pulsa la hotkey. No anda, no ataca.
 // Funciona aunque la ventana esté minimizada (temporizador en un Worker).
 // v2.0.0 (18-12-2026, CEO, DRAGONES): por lo que FALTA de vida, no por umbral fijo (el panel ya no lo pisa).
-//   F9 UH si la vida baja del 55% · F2 life fluid si faltan 85 o más · F3 exura sin parar si faltan 60 o más (no comparte exhausted con el fluid)
+//   F9 UH con vida < 500 (v2.0.1) · F2 life fluid si faltan 85 o más · F3 exura sin parar si faltan 60 o más (no comparte exhausted con el fluid)
 //   sin utani hur (el maná, solo para exura) · F8 HMM y F10 ring of healing a mano.
 (() => {
-  const VER = '2.0.0';
+  const VER = '2.0.1';
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   const BASE = {
-    uh:    { key: 'F9', pct: 0.55 },            // UH con vida < 55% de la máxima
+    uh:    { key: 'F9', hp: 500 },              // UH con vida < 500 (CEO 18-12)
     fluid: { key: 'F2', falta: 85 },            // life fluid cuando faltan >= 85
     exura: { key: 'F3', falta: 60, mana: 20 },  // exura cuando faltan >= 60 y hay 20 de maná
   };
@@ -39,7 +39,7 @@
       const h = bar('health-bar'), m = bar('mana-bar'); if (!h || h.v <= 0) return;
       const t = Date.now(), falta = h.max - h.v;
       // objetos (UH y fluid) comparten exhausted: uno por segundo, el UH primero si la vida está baja
-      if (c.uh && h.v < h.max * c.uh.pct) { if (cd('obj', 1000, t)) { press(c.uh.key); S.n.uh++; } }
+      if (c.uh && h.v < c.uh.hp) { if (cd('obj', 1000, t)) { press(c.uh.key); S.n.uh++; } }
       else if (c.fluid && falta >= c.fluid.falta) { if (cd('obj', 1000, t)) { press(c.fluid.key); S.n.fluid++; } }
       // el exura va aparte (hechizo): sin parar mientras falte vida
       if (c.exura && m && falta >= c.exura.falta && m.v >= c.exura.mana && cd('exura', 1000, t)) { press(c.exura.key); S.n.exura++; }
