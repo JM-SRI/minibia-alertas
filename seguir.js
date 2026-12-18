@@ -1,4 +1,5 @@
-// Minibia SEGUIR JM — v1.2.0 (18-12-2026): F8 HMM al bicho marcado cuando su vida en Battle baja del 25% (el dragón huye), en Lady y en Don, cada 2 s.
+// Minibia SEGUIR JM — v1.3.0 (18-12-2026): Don pega AL MISMO bicho que Lady: el más herido de Battle (el que ella está bajando); cambia si otro está 10 puntos más bajo.
+// v1.2.0 (18-12-2026): F8 HMM al bicho marcado cuando su vida en Battle baja del 25% (el dragón huye), en Lady y en Don, cada 2 s.
 // v1.1.0 (18-12-2026): si al llegar a donde la vio sigue sin verla, usa la escalera de mano (clic derecho en su casilla) y luego la cuerda (F5 + su casilla); a los 20 s sin ella, pitido y quieto.
 // v1.0.0 (18-12-2026, CEO: dragones en party, «que vaya encima de ella, no al lado»).
 // En DON RASCADITAS: sigue a Lady Flow y se pone en SU MISMA casilla; si sale un bicho en Battle y no tiene objetivo, F1 (ataca al más cercano).
@@ -6,7 +7,7 @@
 // En LADY FLOW: no toca nada; solo intenta saber su posición (minimapa vs mapa guardado del juego) y la apunta para aprender la cueva.
 // Botón abajo a la derecha: SEGUIR ON/OFF (se guarda). No envía nada fuera.
 (() => {
-  const VER = '1.2.0';
+  const VER = '1.3.0';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', YO_FOLLOW = 'Don Rascaditas';
   const S = window.__jmSeguir = { VER, log: [], on: localStorage.getItem('__jmSeguirOn') !== '0', pos: null, n: { paso: 0, clic: 0, atk: 0 } };
@@ -46,8 +47,13 @@
   function seguir() {
     const o = offset(YO_FOLLOW, LIDER); if (!o) return;
     // pegar: bicho en Battle y sin objetivo → F1
-    const ms = battle().filter(w => !esJugador(w)), tg = battle().some(w => /red/i.test(w.style.border || ''));
-    if (ms.length && !tg && cd('atk', 900)) { press('F1'); S.n.atk++; S.L('ataco (' + ms.map(nm).slice(0, 3).join(', ') + ')'); }
+    const ms = battle().filter(w => !esJugador(w)), tg = ms.find(w => /red/i.test(w.style.border || ''));
+    const pcOf = w => { const hb = w.querySelector('.battle-window-target-stats-bar.health'); const v = hb ? parseFloat(hb.style.width) : NaN; return isNaN(v) ? 100 : v; };
+    const herido = ms.slice().sort((a, b) => pcOf(a) - pcOf(b))[0];
+    if (herido && (!tg ? true : pcOf(herido) <= pcOf(tg) - 10) && herido !== tg && cd('atk', 1500)) {
+      if (!tg && pcOf(herido) >= 100) { press('F1'); S.n.atk++; S.L('ataco al más cercano (' + nm(herido) + ')'); }
+      else { const r = herido.getBoundingClientRect(); clickAt(herido, r.x + r.width / 2, r.y + r.height / 2); S.n.atk++; S.L('al de Lady → ' + nm(herido) + ' al ' + pcOf(herido) + '%'); }
+    }
     if (o.fuera) {
       const t = Date.now();
       if (visto && t - visto.t < 8000 && cd('perdida', 1500)) { screenClick(visto.dx, visto.dy); S.n.clic++; S.L('Lady fuera de vista → voy a donde estaba (' + visto.dx + ',' + visto.dy + ')'); visto = null; busca = { t, f: 0 }; return; }
