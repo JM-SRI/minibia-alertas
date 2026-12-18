@@ -1,4 +1,5 @@
-// Minibia SEGUIR JM — v1.3.0 (18-12-2026): Don pega AL MISMO bicho que Lady: el más herido de Battle (el que ella está bajando); cambia si otro está 10 puntos más bajo.
+// Minibia SEGUIR JM — v1.3.1 (18-12-2026): APAGADA la búsqueda global de posición de Lady (comía un núcleo y el PC iba lento).
+// v1.3.0 (18-12-2026): Don pega AL MISMO bicho que Lady: el más herido de Battle (el que ella está bajando); cambia si otro está 10 puntos más bajo.
 // v1.2.0 (18-12-2026): F8 HMM al bicho marcado cuando su vida en Battle baja del 25% (el dragón huye), en Lady y en Don, cada 2 s.
 // v1.1.0 (18-12-2026): si al llegar a donde la vio sigue sin verla, usa la escalera de mano (clic derecho en su casilla) y luego la cuerda (F5 + su casilla); a los 20 s sin ella, pitido y quieto.
 // v1.0.0 (18-12-2026, CEO: dragones en party, «que vaya encima de ella, no al lado»).
@@ -7,7 +8,7 @@
 // En LADY FLOW: no toca nada; solo intenta saber su posición (minimapa vs mapa guardado del juego) y la apunta para aprender la cueva.
 // Botón abajo a la derecha: SEGUIR ON/OFF (se guarda). No envía nada fuera.
 (() => {
-  const VER = '1.3.0';
+  const VER = '1.3.1';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', YO_FOLLOW = 'Don Rascaditas';
   const S = window.__jmSeguir = { VER, log: [], on: localStorage.getItem('__jmSeguirOn') !== '0', pos: null, n: { paso: 0, clic: 0, atk: 0 } };
@@ -106,7 +107,7 @@
     } catch (e) { S.L('error buscando: ' + e); } finally { buscando = false; last.global = Date.now(); }
   }
   function rastro() {
-    if (!S.pos) { if (Date.now() - (last.global || 0) > 60000) global(); return; }
+    if (!S.pos) return;   // v1.3.1: sin búsqueda global (pesaba demasiado)
     if (Date.now() - mapaT > 120000) loadMap();
     let b = local(S.pos, 3, [S.pos.z]); if (b.sc < 0.85) b = local(S.pos, 10, [S.pos.z - 1, S.pos.z, S.pos.z + 1]);
     if (b.sc < 0.85) { S.pos = null; S.L('me he perdido → busco otra vez'); return; }
