@@ -1,4 +1,5 @@
-// Minibia SEGUIR JM — v1.6.3 (18-12-2026, CEO «libérame a tope Lady»): en Lady el botón es MODO DRAGÓN: con ON mata del todo la caza de larvas (Worker, mapa de calor, rastro de 8.000 pasos que se reescribía en cada paso) y no la deja volver.
+// Minibia SEGUIR JM — v1.6.4 (18-12-2026): el corte de compartir-pestaña solo en LADY; Don puede volver a usar «Tapada» (tapado/minimizado no pinta el juego y no ve a Lady).
+// v1.6.3 (18-12-2026, CEO «libérame a tope Lady»): en Lady el botón es MODO DRAGÓN: con ON mata del todo la caza de larvas (Worker, mapa de calor, rastro de 8.000 pasos que se reescribía en cada paso) y no la deja volver.
 // v1.6.2 (18-12-2026, CEO «Lady va súper lagueada»): GRABAR CUEVA APAGADO en Lady (búsqueda de posición en el hilo del juego = tirones). Se rehará en un Worker.
 // v1.6.1 (18-12-2026, CEO: «quítame lo de compartiendo, revienta el juego»): corta el compartir-pestaña (Tapada) al cargar y cada 5 s.
 // v1.6.0 (18-12-2026): (1) GRABAR CUEVA ligero: escucha cuándo el juego guarda un trozo de minimapa (IndexedDB 'minimap') y solo busca la posición en ESE trozo; luego sigue con búsquedas de 3 casillas. (2) Loot: ya no necesita el título «Loot List»: vale cualquier casilla/interruptor visible cuya fila diga un objeto del Cave Dragon.
@@ -14,7 +15,7 @@
 // En LADY FLOW: no toca nada; solo intenta saber su posición (minimapa vs mapa guardado del juego) y la apunta para aprender la cueva.
 // Botón abajo a la derecha: SEGUIR ON/OFF (se guarda). No envía nada fuera.
 (() => {
-  const VER = '1.6.3';
+  const VER = '1.6.4';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', YO_FOLLOW = 'Don Rascaditas';
   const S = window.__jmSeguir = { VER, log: [], on: localStorage.getItem('__jmSeguirOn') !== '0', pos: null, n: { paso: 0, clic: 0, atk: 0 } };
@@ -165,7 +166,7 @@
   function plan(c) { const r = []; for (const x of casillas(c)) { const q = quiero(nombreDe(x)); if (q !== null && marcado(x) !== q) r.push([x, q]); } return r; }
   function pintaLoot() { const c = lootPanel(); if (!c) { lb.style.display = 'none'; return; } const cs = casillas(c), vistos = cs.filter(x => quiero(nombreDe(x)) !== null).length; if (!vistos) { lb.style.display = 'none'; return; } const p = plan(c).length; lb.style.display = ''; lb.textContent = p ? '🐉 LOOT CAVE DRAGON: cambiar ' + p + ' (de ' + vistos + ' encontrados)' : '🐉 LOOT CAVE DRAGON: listo (' + vistos + ' de 24)'; }
   lb.onclick = () => { const c = lootPanel(); if (!c) return; let n = 0; for (const [x, q] of plan(c)) { x.click(); if (x.matches('input') && x.checked !== q) { x.checked = q; x.dispatchEvent(new Event('input', { bubbles: true })); x.dispatchEvent(new Event('change', { bubbles: true })); } n++; } S.L('loot cave dragon: cambiadas ' + n); try { localStorage.setItem('__jmLootMarcado', new Date().toISOString() + ' ' + n); } catch (e) {} pintaLoot(); };
-  function sinCompartir() { for (const k of Object.keys(window)) { if (!/viva/i.test(k)) continue; const v = window[k]; if (v && typeof v.getTracks === 'function') { const vivos = v.getTracks().filter(t => t.readyState === 'live'); if (vivos.length) { vivos.forEach(t => t.stop()); S.L('compartir pestaña cortado (' + k + ')'); } } } }
+  function sinCompartir() { if (charName() !== LIDER) return; for (const k of Object.keys(window)) { if (!/viva/i.test(k)) continue; const v = window[k]; if (v && typeof v.getTracks === 'function') { const vivos = v.getTracks().filter(t => t.readyState === 'live'); if (vivos.length) { vivos.forEach(t => t.stop()); S.L('compartir pestaña cortado (' + k + ')'); } } } }
   sinCompartir();
   function libera() {   // Lady en dragones: fuera la caza de larvas entera
     const lf = window.__LF; if (!lf) return;
