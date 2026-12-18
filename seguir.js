@@ -1,4 +1,5 @@
-// Minibia SEGUIR JM — v1.3.1 (18-12-2026): APAGADA la búsqueda global de posición de Lady (comía un núcleo y el PC iba lento).
+// Minibia SEGUIR JM — v1.4.0 (18-12-2026): con Settings → Automations → Loot List abierto sale un botón «✅ MARCAR TODO EL LOOT» que marca todas las casillas sin marcar de esa lista.
+// v1.3.1 (18-12-2026): APAGADA la búsqueda global de posición de Lady (comía un núcleo y el PC iba lento).
 // v1.3.0 (18-12-2026): Don pega AL MISMO bicho que Lady: el más herido de Battle (el que ella está bajando); cambia si otro está 10 puntos más bajo.
 // v1.2.0 (18-12-2026): F8 HMM al bicho marcado cuando su vida en Battle baja del 25% (el dragón huye), en Lady y en Don, cada 2 s.
 // v1.1.0 (18-12-2026): si al llegar a donde la vio sigue sin verla, usa la escalera de mano (clic derecho en su casilla) y luego la cuerda (F5 + su casilla); a los 20 s sin ella, pitido y quieto.
@@ -8,7 +9,7 @@
 // En LADY FLOW: no toca nada; solo intenta saber su posición (minimapa vs mapa guardado del juego) y la apunta para aprender la cueva.
 // Botón abajo a la derecha: SEGUIR ON/OFF (se guarda). No envía nada fuera.
 (() => {
-  const VER = '1.3.1';
+  const VER = '1.4.0';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', YO_FOLLOW = 'Don Rascaditas';
   const S = window.__jmSeguir = { VER, log: [], on: localStorage.getItem('__jmSeguirOn') !== '0', pos: null, n: { paso: 0, clic: 0, atk: 0 } };
@@ -130,14 +131,27 @@
     const hb = t.querySelector('.battle-window-target-stats-bar.health'); const pc = hb ? parseFloat(hb.style.width) : NaN;
     if (pc > 0 && pc <= 25 && cd('hmm', 2000)) { press('F8'); S.n.hmm = (S.n.hmm || 0) + 1; S.L('HMM F8 → ' + nm(t) + ' al ' + pc + '%'); }
   }
+  // LOOT LIST: contenedor visible que dice «Loot List» y tiene casillas
+  const lb = document.createElement('div');
+  lb.style.cssText = 'position:fixed;right:8px;bottom:40px;z-index:2147483001;font:bold 13px system-ui,sans-serif;padding:6px 12px;border-radius:6px;cursor:pointer;background:#b8860b;color:#fff;display:none';
+  document.body.appendChild(lb);
+  function lootPanel() {
+    const t = [...document.querySelectorAll('div,section,h1,h2,h3,h4,span,button,li')].find(e => e.offsetParent && !e.children.length && /^\s*loot\s*list\s*$/i.test(e.textContent));
+    if (!t) return null;
+    let c = t; for (let i = 0; i < 8 && c; i++) { c = c.parentElement; if (c && c.querySelectorAll('input[type=checkbox]').length >= 3) return c; }
+    return null;
+  }
+  function casillas(c) { return [...c.querySelectorAll('input[type=checkbox]')].filter(x => x.offsetParent || (x.parentElement && x.parentElement.offsetParent)); }
+  function pintaLoot() { const c = lootPanel(); if (!c) { lb.style.display = 'none'; return; } const cs = casillas(c), sin = cs.filter(x => !x.checked).length; lb.style.display = ''; lb.textContent = sin ? '✅ MARCAR TODO EL LOOT (' + sin + ' sin marcar de ' + cs.length + ')' : '✅ LOOT: todo marcado (' + cs.length + ')'; }
+  lb.onclick = () => { const c = lootPanel(); if (!c) return; let n = 0; for (const x of casillas(c)) if (!x.checked) { x.click(); if (!x.checked) { x.checked = true; x.dispatchEvent(new Event('input', { bubbles: true })); x.dispatchEvent(new Event('change', { bubbles: true })); } n++; } S.L('loot: marcadas ' + n); try { localStorage.setItem('__jmLootMarcado', new Date().toISOString() + ' ' + n); } catch (e) {} pintaLoot(); };
   let ocupado = false;
   async function tick() {
     if (ocupado) return; ocupado = true;
-    try { const yo = charName(); if (yo === YO_FOLLOW || yo === LIDER) hmm(); if (S.on) { if (yo === YO_FOLLOW) seguir(); else if (yo === LIDER && cd('rastro', 1000)) rastro(); } if (cd('pinta', 1000)) pinta(); }
+    try { const yo = charName(); if (yo === YO_FOLLOW || yo === LIDER) hmm(); if (S.on) { if (yo === YO_FOLLOW) seguir(); else if (yo === LIDER && cd('rastro', 1000)) rastro(); } if (cd('pinta', 1000)) { pinta(); pintaLoot(); } }
     catch (e) { S.err = String(e); } finally { ocupado = false; }
   }
   const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),200)'], { type: 'text/javascript' })));
   w.onmessage = tick;
-  S.stop = () => { w.terminate(); bt.remove(); };
+  S.stop = () => { w.terminate(); bt.remove(); lb.remove(); };
   S.L('v' + VER + ' activa'); console.log('[Minibia Seguir JM] v' + VER + ' activa');
 })();
