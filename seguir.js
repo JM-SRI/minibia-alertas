@@ -1,4 +1,5 @@
-// Minibia SEGUIR JM — v1.4.0 (18-12-2026): con Settings → Automations → Loot List abierto sale un botón «✅ MARCAR TODO EL LOOT» que marca todas las casillas sin marcar de esa lista.
+// Minibia SEGUIR JM — v1.5.0 (18-12-2026, lista del CEO): el botón deja la Loot List como él quiere para CAVE DRAGONS — marca SI, desmarca NO, y no toca ningún objeto que no suelte el Cave Dragon.
+// v1.4.0 (18-12-2026): con Settings → Automations → Loot List abierto sale un botón «✅ MARCAR TODO EL LOOT» que marca todas las casillas sin marcar de esa lista.
 // v1.3.1 (18-12-2026): APAGADA la búsqueda global de posición de Lady (comía un núcleo y el PC iba lento).
 // v1.3.0 (18-12-2026): Don pega AL MISMO bicho que Lady: el más herido de Battle (el que ella está bajando); cambia si otro está 10 puntos más bajo.
 // v1.2.0 (18-12-2026): F8 HMM al bicho marcado cuando su vida en Battle baja del 25% (el dragón huye), en Lady y en Don, cada 2 s.
@@ -9,7 +10,7 @@
 // En LADY FLOW: no toca nada; solo intenta saber su posición (minimapa vs mapa guardado del juego) y la apunta para aprender la cueva.
 // Botón abajo a la derecha: SEGUIR ON/OFF (se guarda). No envía nada fuera.
 (() => {
-  const VER = '1.4.0';
+  const VER = '1.5.0';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', YO_FOLLOW = 'Don Rascaditas';
   const S = window.__jmSeguir = { VER, log: [], on: localStorage.getItem('__jmSeguirOn') !== '0', pos: null, n: { paso: 0, clic: 0, atk: 0 } };
@@ -142,8 +143,18 @@
     return null;
   }
   function casillas(c) { return [...c.querySelectorAll('input[type=checkbox]')].filter(x => x.offsetParent || (x.parentElement && x.parentElement.offsetParent)); }
-  function pintaLoot() { const c = lootPanel(); if (!c) { lb.style.display = 'none'; return; } const cs = casillas(c), sin = cs.filter(x => !x.checked).length; lb.style.display = ''; lb.textContent = sin ? '✅ MARCAR TODO EL LOOT (' + sin + ' sin marcar de ' + cs.length + ')' : '✅ LOOT: todo marcado (' + cs.length + ')'; }
-  lb.onclick = () => { const c = lootPanel(); if (!c) return; let n = 0; for (const x of casillas(c)) if (!x.checked) { x.click(); if (!x.checked) { x.checked = true; x.dispatchEvent(new Event('input', { bubbles: true })); x.dispatchEvent(new Event('change', { bubbles: true })); } n++; } S.L('loot: marcadas ' + n); try { localStorage.setItem('__jmLootMarcado', new Date().toISOString() + ' ' + n); } catch (e) {} pintaLoot(); };
+  const SI = ['gold coin', 'small ruby', 'green dragon scale', 'burst arrow', 'knight legs', 'dragon hammer', 'serpent sword', 'knight armor', 'small diamond', 'dragonbone staff', 'dragon shield', 'royal helmet', 'cave dragon shield', 'cave dragon trophy'];
+  const NO = ['dragon ham', 'steel shield', 'crossbow', 'longsword', 'steel helmet', 'broadsword', 'plate legs', 'double axe', 'wand of dragonbreath', 'life crystal'];
+  const norm = t => String(t || '').toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+  function nombreDe(x) {   // texto de la fila de la casilla (la fila más pequeña que tenga texto)
+    if (x.id) { const l = document.querySelector('label[for="' + x.id + '"]'); if (l && norm(l.textContent)) return norm(l.textContent); }
+    let e = x; for (let i = 0; i < 4 && e; i++) { e = e.parentElement; if (e && norm(e.textContent) && e.querySelectorAll('input[type=checkbox]').length === 1) return norm(e.textContent); }
+    return '';
+  }
+  const quiero = n => SI.includes(n) ? true : NO.includes(n) ? false : null;
+  function plan(c) { const r = []; for (const x of casillas(c)) { const q = quiero(nombreDe(x)); if (q !== null && x.checked !== q) r.push([x, q]); } return r; }
+  function pintaLoot() { const c = lootPanel(); if (!c) { lb.style.display = 'none'; return; } const cs = casillas(c), vistos = cs.filter(x => quiero(nombreDe(x)) !== null).length, p = plan(c).length; lb.style.display = ''; lb.textContent = p ? '🐉 LOOT CAVE DRAGON: cambiar ' + p + ' (de ' + vistos + ' encontrados)' : '🐉 LOOT CAVE DRAGON: listo (' + vistos + ' de 24)'; }
+  lb.onclick = () => { const c = lootPanel(); if (!c) return; let n = 0; for (const [x, q] of plan(c)) { x.click(); if (x.checked !== q) { x.checked = q; x.dispatchEvent(new Event('input', { bubbles: true })); x.dispatchEvent(new Event('change', { bubbles: true })); } n++; } S.L('loot cave dragon: cambiadas ' + n); try { localStorage.setItem('__jmLootMarcado', new Date().toISOString() + ' ' + n); } catch (e) {} pintaLoot(); };
   let ocupado = false;
   async function tick() {
     if (ocupado) return; ocupado = true;
