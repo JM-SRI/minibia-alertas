@@ -1,4 +1,5 @@
-// Minibia SEGUIR JM — v1.7.0 (18-12-2026, CEO «ve grabando todo el hunt»): GRABAR la cueva otra vez, pero la búsqueda de posición va en un Worker aparte (fuera del hilo del juego). La página solo copia el minimapa (160x160) una vez por segundo.
+// Minibia SEGUIR JM — v1.7.1 (18-12-2026): si en 45 s el juego no guarda minimapa, el Worker busca en TODO el mapa guardado (fuera del juego). Mientras no hay posición, el estado va en el latido (campo p).
+// v1.7.0 (18-12-2026, CEO «ve grabando todo el hunt»): GRABAR la cueva otra vez, pero la búsqueda de posición va en un Worker aparte (fuera del hilo del juego). La página solo copia el minimapa (160x160) una vez por segundo.
 // v1.6.4 (18-12-2026): el corte de compartir-pestaña solo en LADY; Don puede volver a usar «Tapada» (tapado/minimizado no pinta el juego y no ve a Lady).
 // v1.6.3 (18-12-2026, CEO «libérame a tope Lady»): en Lady el botón es MODO DRAGÓN: con ON mata del todo la caza de larvas (Worker, mapa de calor, rastro de 8.000 pasos que se reescribía en cada paso) y no la deja volver.
 // v1.6.2 (18-12-2026, CEO «Lady va súper lagueada»): GRABAR CUEVA APAGADO en Lady (búsqueda de posición en el hilo del juego = tirones). Se rehará en un Worker.
@@ -16,7 +17,7 @@
 // En LADY FLOW: no toca nada; solo intenta saber su posición (minimapa vs mapa guardado del juego) y la apunta para aprender la cueva.
 // Botón abajo a la derecha: SEGUIR ON/OFF (se guarda). No envía nada fuera.
 (() => {
-  const VER = '1.7.0';
+  const VER = '1.7.1';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', YO_FOLLOW = 'Don Rascaditas';
   const S = window.__jmSeguir = { VER, log: [], on: localStorage.getItem('__jmSeguirOn') !== '0', pos: null, n: { paso: 0, clic: 0, atk: 0 } };
@@ -85,13 +86,13 @@
 
   /* ---------- LADY: posición para aprender la cueva (v1.7.0: todo el cálculo en un Worker) ---------- */
   const WK = `
-    const M = new Map(), hot = new Map(); let pos = null, listo = false, ultG = 0;
+    const M = new Map(), hot = new Map(); let pos = null, listo = false, ultG = 0; const t0 = Date.now();
     const px = (x, y, z) => { const d = M.get(Math.floor(x / 128) + '.' + Math.floor(y / 128) + '.' + z); if (!d) return -1; const i = ((y % 128) * 128 + (x % 128)) * 4; return (d[i] << 16) | (d[i + 1] << 8) | d[i + 2]; };
     function prueba(Sm, x, y, z, tope) { let ok = 0, mal = 0; for (let i = 0; i < Sm.length; i += 3) { const q = px(x + Sm[i], y + Sm[i + 1], z); if (q <= 0) continue; if (q === Sm[i + 2]) ok++; else if (++mal > tope) return 0; } const n = ok + mal; return n > 50 ? ok / n : 0; }
     function local(Sm, p, rad, zs) { let b = { sc: 0 }; const t = Sm.length / 3 * 0.1; for (const z of zs) for (let x = p.x - rad; x <= p.x + rad; x++) for (let y = p.y - rad; y <= p.y + rad; y++) { const sc = prueba(Sm, x, y, z, t); if (sc > b.sc) b = { x, y, z, sc }; } return b; }
     function global(Sm) {
       const pre = []; const paso = Math.max(1, Math.floor(Sm.length / 3 / 60)); for (let i = 0; i < Sm.length; i += 3 * paso) pre.push(Sm[i], Sm[i + 1], Sm[i + 2]);
-      const ks = [...hot.entries()].filter(([, t]) => Date.now() - t < 300000).map(([k]) => k); if (!ks.length) return { sc: 0, espera: 1 };
+      let ks = [...hot.entries()].filter(([, t]) => Date.now() - t < 300000).map(([k]) => k); if (!ks.length) { if (Date.now() - t0 < 45000) return { sc: 0, espera: 1 }; ks = [...M.keys()]; postMessage({ log: 'busco en todo el mapa (' + ks.length + ' trozos)…' }); }
       let b = { sc: 0 }; const t = Sm.length / 3 * 0.1;
       for (const k of ks) { const [cX, cY, z] = k.split('.').map(Number);
         for (let x = cX * 128; x < cX * 128 + 128; x++) for (let y = cY * 128; y < cY * 128 + 128; y++) {
@@ -110,7 +111,7 @@
       if (b.sc > 0.9) { pos = b; postMessage({ pos, log: 'posición ' + b.x + ',' + b.y + ',' + b.z }); } else if (b.espera) postMessage({ log: 'esperando a que el juego guarde el minimapa de esta zona…' });
     };`;
   let wk = null, pend = [];
-  function arrancaWk() { if (wk) return; wk = new Worker(URL.createObjectURL(new Blob([WK], { type: 'text/javascript' }))); wk.onmessage = e => { const m = e.data; if (m.log) S.L(m.log); if (m.pos) { const b = m.pos, p0 = S.pos; S.pos = b; if (!p0 || p0.x !== b.x || p0.y !== b.y || p0.z !== b.z) pend.push([Date.now(), b.x, b.y, b.z]); } }; }
+  function arrancaWk() { if (wk) return; wk = new Worker(URL.createObjectURL(new Blob([WK], { type: 'text/javascript' }))); wk.onmessage = e => { const m = e.data; if (m.log) { S.L(m.log); if (!S.pos) try { localStorage.setItem('__jmCuevaPos', 'estado: ' + m.log.slice(0, 80)); } catch (x) {} } if (m.pos) { const b = m.pos, p0 = S.pos; S.pos = b; if (!p0 || p0.x !== b.x || p0.y !== b.y || p0.z !== b.z) pend.push([Date.now(), b.x, b.y, b.z]); } }; }
   try {
     const P = IDBObjectStore.prototype;
     if (!P.__jmHook) { const op = P.put; P.put = function (v) { try { if (this.name === 'minimap' && v) { const f = window.__jmSeguir && window.__jmSeguir._mm; if (f) { const k = v.chunk != null ? String(v.chunk) : arguments[1] != null ? String(arguments[1]) : null; const d = v.data && v.data.data ? v.data.data : v.data || v; if (k) f(k, d); } } } catch (e) {} return op.apply(this, arguments); }; P.__jmHook = 1; }
