@@ -54,8 +54,11 @@
 // v3.5.1 (19-12-2026, CEO): sio con 1 dragon al 75% (antes 60: «baja muy rápido»). Mass healing cuesta 120 → basta con 120 de maná.
 // v3.5.2 (19-12-2026, CEO: «no has hecho el mass healing con dos dragons»): el «+» se manda de las DOS formas (numérico y el «+» de al lado
 //   de la Ñ, teclado español), por si la tecla puesta es la otra.
+// v3.6.0 (19-12-2026, CEO: «se juntaron 3 dragons y murieron los knights»): con ≥ 2 dragons vivos:
+//   KNIGHTS → FULL DEFENSE (botón del escudo: lo busca por title/aria/clase «defen»); al volver a 1 dragon durante 5 s → balanced.
+//   UH (F9) ya con vida ≤ 550 (antes 400). BEST MAGE → mass healing en cuanto un knight baje del 90% (antes 85).
 (() => {
-  const VER = '3.5.2';
+  const VER = '3.6.0';
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   const BASE = {
@@ -167,9 +170,21 @@
     const vivos = ws.filter(w => /dragon/i.test(w.textContent) && !Object.keys(SIO).some(k => w.textContent.includes(k))).filter(w => { const b = w.querySelector('.battle-window-target-stats-bar.health'); return !b || parseFloat(b.style.width) > 0; }).length;
     if (vivos >= 2 && m.v >= 120) {
       const pcs = ws.map(w => { const n = Object.keys(SIO).find(k => w.textContent.includes(k)); if (!n) return 101; const hb = w.querySelector('.battle-window-target-stats-bar.health'); return hb ? parseFloat(hb.style.width) : 101; });
-      if (Math.min(...pcs) <= 85 && cd('sio', 1000, Date.now())) { press('NumpadAdd'); S.n.masa = (S.n.masa || 0) + 1; S.ult = 'MASS HEAL (' + vivos + ' dragons)'; return; }
+      if (Math.min(...pcs) <= 90 && cd('sio', 1000, Date.now())) { press('NumpadAdd'); S.n.masa = (S.n.masa || 0) + 1; S.ult = 'MASS HEAL (' + vivos + ' dragons)'; return; }
     }
     if (peor && cd('sio', 1000, Date.now())) { press(SIO[peor.n]); S.n.sio = (S.n.sio || 0) + 1; S.ult = 'sio ' + peor.n + ' al ' + peor.pc + '%'; }
+  }
+  const dragonesVivos = () => [...document.querySelectorAll('#battle-window .battle-window-target-wrapper')].filter(w => w.offsetParent && /dragon/i.test(w.textContent)).filter(w => { const b = w.querySelector('.battle-window-target-stats-bar.health'); return !b || parseFloat(b.style.width) > 0; }).length;
+  function botonModo(re) {
+    const els = [...document.querySelectorAll('[title],[aria-label],[alt],[class*="fight"],[class*="combat"],[class*="mode"],[class*="stance"],[id*="fight"],[id*="combat"],[id*="mode"]')].filter(e => e.offsetParent);
+    return els.find(e => re.test([e.getAttribute('title'), e.getAttribute('aria-label'), e.getAttribute('alt'), e.id, e.className && e.className.baseVal === undefined ? e.className : ''].join(' ')));
+  }
+  function clic(e) { const r = e.getBoundingClientRect(), o = { bubbles: true, cancelable: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, button: 0, view: window };
+    e.dispatchEvent(new PointerEvent('pointerdown', { ...o, buttons: 1, pointerId: 1, pointerType: 'mouse', isPrimary: true })); e.dispatchEvent(new MouseEvent('mousedown', { ...o, buttons: 1 }));
+    e.dispatchEvent(new PointerEvent('pointerup', { ...o, buttons: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true })); e.dispatchEvent(new MouseEvent('mouseup', { ...o, buttons: 0 })); e.dispatchEvent(new MouseEvent('click', { ...o, buttons: 0 })); }
+  function defensa(n, t) {
+    if (n >= 2) { S.calma = 0; if (S.modo !== 'def' && cd('modo', 3000, t)) { const b = botonModo(/defen/i); if (b) { clic(b); S.modo = 'def'; S.n.def = (S.n.def || 0) + 1; S.ult = 'FULL DEFENSE (' + n + ' dragons)'; } else S.ult = 'no encuentro el botón de full defense'; } }
+    else if (S.modo === 'def') { if (!S.calma) S.calma = t; if (t - S.calma > 5000 && cd('modo', 3000, t)) { const b = botonModo(/balanc/i); if (b) clic(b); S.modo = 'bal'; S.ult = 'vuelvo a balanced'; } }
   }
   function tick() {
     try {
@@ -180,7 +195,8 @@
       const h = bar('health-bar'), m = bar('mana-bar'); if (!h || h.v <= 0) return;
       const t = Date.now(), pc = h.v * 100 / h.max;
       // objetos (UH y fluid) comparten exhausted: uno por segundo, el UH primero si la vida está baja
-      if (c.uh && h.v <= 400) { if (cd('obj', 1000, t)) { press(c.uh.key); S.n.uh++; } }
+      const nDr = dragonesVivos(); defensa(nDr, t);
+      if (c.uh && h.v <= (nDr >= 2 ? 550 : 400)) { if (cd('obj', 1000, t)) { press(c.uh.key); S.n.uh++; } }
       else if (c.fluid && h.max - h.v >= c.fluid.falta) { if (cd('obj', 1000, t)) { press(c.fluid.key); S.n.fluid++; } }
       // el exura va aparte (hechizo): sin parar mientras falte vida
       if (c.exura && m && h.v < Math.min(900, h.max - 30) && (!FLE.size || h.v < 700) && m.v >= c.exura.mana && cd('exura', 1000, t)) { press(c.exura.key); S.n.exura++; }
