@@ -35,8 +35,10 @@
 //   (no sabía comer → tiraba H cada 6 s). Se come a mano. Fuera también el cartel amarillo.
 // v3.1.0 (19-12-2026, CEO: «que vaya solo»): COMIDA POR TECLA. La comida va en el hotbar en F12 (como el mana fluid en F10).
 //   Food < 15 min → F12 (comer) cada 8 s. Exevo pan (H) como mucho 1 vez cada 4 min y solo con Food < 15 y maná ≥ 300 → nunca en bucle.
+// v3.2.0 (19-12-2026, CEO: «nada de F12: exevo pan y clic en la backpack»): sin F12. Food < 15 → exevo pan (H) como mucho 1 cada 4 min,
+//   a los 1,5 s busca la casilla de la mochila que ha cambiado y le da clic derecho (comer); si ya conoce el dibujo de la comida, come sin pan.
 (() => {
-  const VER = '3.1.0';
+  const VER = '3.2.0';
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   const BASE = {
@@ -143,7 +145,7 @@
   function tick() {
     try {
       if (charName() === 'Best Mage') { try { const f = comida(); S.food = f; const t = Date.now(), mm = bar('mana-bar');
-      if (f !== null && f < 15) { if (cd('come12', 8000, t)) { press('F12'); S.n.come = (S.n.come || 0) + 1; } if (mm && mm.v >= 300 && cd('pan', 240000, t)) { press('H'); S.ult = 'exevo pan (food ' + f.toFixed(1) + ')'; } } } catch (e) {}
+      if (f !== null && f < 15) { if (cd('come', 8000, t) && come()) {} else if (mm && mm.v >= 300 && cd('pan', 240000, t)) { antesDelPan(); press('H'); S.ult = 'exevo pan (food ' + f.toFixed(1) + ')'; setTimeout(() => { try { despuesDelPan(); } catch (e) {} }, 1500); } } } catch (e) {}
       try { const d = document.querySelector('div[style*="2147483646"]'); if (d && /^COMIDA/.test(d.textContent)) d.remove(); } catch (e) {} return mago(); }
       const c = CHARS[charName()]; if (!c) return;
       const h = bar('health-bar'), m = bar('mana-bar'); if (!h || h.v <= 0) return;
