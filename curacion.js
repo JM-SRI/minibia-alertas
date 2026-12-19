@@ -37,8 +37,11 @@
 //   Food < 15 min → F12 (comer) cada 8 s. Exevo pan (H) como mucho 1 vez cada 4 min y solo con Food < 15 y maná ≥ 300 → nunca en bucle.
 // v3.2.0 (19-12-2026, CEO: «nada de F12: exevo pan y clic en la backpack»): sin F12. Food < 15 → exevo pan (H) como mucho 1 cada 4 min,
 //   a los 1,5 s busca la casilla de la mochila que ha cambiado y le da clic derecho (comer); si ya conoce el dibujo de la comida, come sin pan.
+// v3.2.1 (19-12-2026, CEO: «al llegar a 1000 no te quitas el ring, era con el 0»): quitar = Num0 en sus dos formas (con y sin Bloq Num:
+//   key '0' y key 'Insert', ambas code Numpad0). El estado «anillo puesto» se guarda en localStorage (no se pierde al actualizar)
+//   y se insiste 3 veces, cada 4 s, mientras el maná siga ≥ 1000.
 (() => {
-  const VER = '3.2.0';
+  const VER = '3.2.1';
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   const BASE = {
@@ -52,6 +55,7 @@
   const press = k => {
     const o = k === 'H' ? { key: 'h', code: 'KeyH', keyCode: 72, which: 72, bubbles: true, cancelable: true, view: window } : k === 'Numpad0' ? { key: '0', code: 'Numpad0', keyCode: 96, which: 96, location: 3, bubbles: true, cancelable: true, view: window }
       : { key: k, code: k, keyCode: KC[k], which: KC[k], bubbles: true, cancelable: true, view: window };
+    if (k === 'Numpad0') { const o2 = { key: 'Insert', code: 'Numpad0', keyCode: 45, which: 45, location: 3, bubbles: true, cancelable: true, view: window }; setTimeout(() => { document.body.dispatchEvent(new KeyboardEvent('keydown', o2)); setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keyup', o2)), 60); }, 300); }
     document.body.dispatchEvent(new KeyboardEvent('keydown', o));
     setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keyup', o)), 40);
   };
@@ -79,8 +83,9 @@
     if (m.v >= 50 && ((baja && cd('escudoYa', 2000, t)) || cd('escudo', 180000, t))) { press('F3'); S.last.escudo = t; S.n.escudo = (S.n.escudo || 0) + 1; S.ult = 'utamo vita' + (baja ? ' (le bajó la vida)' : ''); return; }
     if (m.v < 600 && cd('obj', 1000, t)) { press('F10'); S.n.mf = (S.n.mf || 0) + 1; S.ult = 'mana fluid (' + m.v + ')'; }
     if (m.v >= 800) S.bajo = 0; else if (!S.bajo) S.bajo = t;
-    if (!S.anillo && S.bajo && t - S.bajo > 4000 && t - (S.quitado || 0) > 120000 && cd('anillo', 3000, t)) { press('F11'); S.anillo = true; S.ult = 'ring of healing PUESTO (' + m.v + ')'; }
-    else if ((S.anillo || !S.anilloVisto) && m.v >= 1000 && cd('anillo', 3000, t)) { press('Numpad0'); S.anillo = false; S.anilloVisto = true; S.quitado = t; S.ult = 'ring of healing QUITADO (maná ≥ 1000)'; }
+    S.anillo = localStorage.__jmAnillo === '1';
+    if (!S.anillo && S.bajo && t - S.bajo > 4000 && t - (S.quitado || 0) > 120000 && cd('anillo', 3000, t)) { press('F11'); S.anillo = true; localStorage.__jmAnillo = '1'; localStorage.__jmAnilloQ = '0'; S.ult = 'ring of healing PUESTO (' + m.v + ')'; }
+    else if ((S.anillo || !S.anilloVisto) && m.v >= 1000 && cd('anillo', 4000, t)) { press('Numpad0'); S.anilloVisto = true; S.quitado = t; const q = +(localStorage.__jmAnilloQ || 0) + 1; localStorage.__jmAnilloQ = q; if (q >= 3) { localStorage.__jmAnillo = '0'; S.anillo = false; } S.ult = 'ring of healing QUITADO (maná ≥ 1000)'; }
     if (h.v * 100 / h.max <= 60 && m.v >= 40 && cd('yo', 1000, t)) { press('F2'); S.n.gran = (S.n.gran || 0) + 1; return; }
     sio(); runa();
   }
