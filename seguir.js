@@ -1,4 +1,5 @@
-// Minibia SEGUIR JM — v3.9.1 (19-12-2026, CEO: «Lady va muy lenta otra vez»): grabadora más ligera: mapa cada 1 s (antes 0,3) y fotos de combate cada 2 s.
+// Minibia SEGUIR JM — v3.9.2 (19-12-2026, CEO: «no se me mueve Lady»): Best Mage pegado a 1 casilla le tapaba el paso en los pasillos: vuelve a 2 casillas (rápido, cada 300 ms).
+// v3.9.1 (19-12-2026, CEO: «Lady va muy lenta otra vez»): grabadora más ligera: mapa cada 1 s (antes 0,3) y fotos de combate cada 2 s.
 // v3.9.0 (19-12-2026, CEO: «en Lady que ataque automáticamente cuando ve un dragon»): LADY, en trío, si no tiene
 //   NADA marcado y hay un dragon vivo en Battle, marca el primero de la lista (el más cercano). Si ya tiene algo marcado (tú), no lo cambia.
 // v3.8.0 (19-12-2026, grabación: Best Mage dentro del fuego en 39 de 219 peleas): el dragon pegado a Lady MIRA A LADY
@@ -68,7 +69,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '3.9.1';
+  const VER = '3.9.2';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', SEGUIDORES = { 'Don Rascaditas': { pega: true }, 'Best Mage': { pega: false, modos: true } }, KEY = '__jmSeguir2On';
   let YO = 'Don Rascaditas';
@@ -235,7 +236,7 @@
         }
         return;
       }
-      if (d > 1 && cd('clic', 300)) { casilla(o.dx - sg(o.dx), o.dy - sg(o.dy)); S.n.clic++; }
+      if (d > 2 && cd('clic', 300)) { casilla(o.dx - 2 * sg(o.dx), o.dy - 2 * sg(o.dy)); S.n.clic++; }
       return;
     }
     if (!o.dx && !o.dy) return;                                   // encima de ella
