@@ -1,4 +1,9 @@
-// Minibia SEGUIR JM — v3.10.1: la etiqueta verde cuenta lo que hace: hmm (asterisco), runas (adori), sio, mass, ring.
+// Minibia SEGUIR JM — v3.11.0 (19-12-2026, CEO: «móntalos»):
+//   · LADY RECULA con ≥ 3 dragons a la vista: un paso con flecha alejándose del centro de los dragons cada 0,6 s, máx 4 pasos, y solo
+//     si tú no tienes una flecha pulsada. Vuelve a poder recular cuando bajen a < 3.
+//   · BOTÓN «📍 PUNTO» en Lady: guarda una foto del minimapa (31×31 px) como punto de control de la ruta → base del piloto automático.
+//   · MATERIAL en la etiqueta: lee el número de las teclas de la barra (UH F9, HMM F8/*, mana fluid F10) y avisa en rojo si quedan pocos.
+// v3.10.1: la etiqueta verde cuenta lo que hace: hmm (asterisco), runas (adori), sio, mass, ring.
 // v3.10.0 (19-12-2026): con ≥ 2 dragons a la vista, Best Mage se pone a ≤ 2 casillas de Lady (radio del mass healing), fuera del fuego.
 // v3.9.2 (19-12-2026, CEO: «no se me mueve Lady»): Best Mage pegado a 1 casilla le tapaba el paso en los pasillos: vuelve a 2 casillas (rápido, cada 300 ms).
 // v3.9.1 (19-12-2026, CEO: «Lady va muy lenta otra vez»): grabadora más ligera: mapa cada 1 s (antes 0,3) y fotos de combate cada 2 s.
@@ -71,7 +76,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '3.10.1';
+  const VER = '3.11.0';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', SEGUIDORES = { 'Don Rascaditas': { pega: true }, 'Best Mage': { pega: false, modos: true } }, KEY = '__jmSeguir2On';
   let YO = 'Don Rascaditas';
@@ -120,6 +125,37 @@
     const rs = battle(); if (rs.some(w => /red/i.test(w.style.border || ''))) return;
     const d = rs.find(w => !esJugador(w) && /dragon/i.test(nm(w)) && pcOf(w) > 0); if (!d || !cd('atkLady', 1200)) return;
     const r = d.getBoundingClientRect(); clickAt(d, r.x + r.width / 2, r.y + r.height / 2); S.n.atkLady = (S.n.atkLady || 0) + 1; S.L('Lady ataca → ' + nm(d));
+  }
+  const FLEs = new Set(); const onKs = e => { if (!e.isTrusted || !/^Arrow|^Numpad[1-9]$/.test(e.code || '')) return; e.type === 'keydown' ? FLEs.add(e.code) : FLEs.delete(e.code); };
+  window.addEventListener('keydown', onKs, true); window.addEventListener('keyup', onKs, true);
+  let reculados = 0;
+  function recula() {
+    const cw = document.getElementById('canvas-id'), sc = document.getElementById('screen'); if (!cw || !sc) return;
+    const T = sc.getBoundingClientRect().width / 15;
+    const all = [...cw.querySelectorAll('div,span')].filter(e => !e.children.length && e.offsetParent && e.textContent.trim().length < 30);
+    const a = all.find(e => e.textContent.trim() === LIDER); if (!a) return; const ra = a.getBoundingClientRect();
+    const ds = all.filter(e => /dragon/i.test(e.textContent)).map(e => { const r = e.getBoundingClientRect(); return { dx: (r.x + r.width / 2 - ra.x - ra.width / 2) / T, dy: (r.y - ra.y) / T }; });
+    if (ds.length < 3) { reculados = 0; return; }
+    if (FLEs.size || reculados >= 4 || !cd('recula', 600)) return;
+    const mx = ds.reduce((s, d) => s + d.dx, 0) / ds.length, my = ds.reduce((s, d) => s + d.dy, 0) / ds.length;
+    flecha({ dx: -Math.sign(Math.round(mx)) || 0, dy: -Math.sign(Math.round(my)) || (mx ? 0 : 1) }); reculados++; S.n.recula = (S.n.recula || 0) + 1; S.L('RECULO: ' + ds.length + ' dragons');
+  }
+  function material() {
+    const KEYS = { 'F9': ['UH', 10], 'F8': ['HMM', 15], 'F10': ['mana fluid', 20] }; if (charName() === 'Best Mage') KEYS['*'] = ['HMM', 20];
+    const out = [];
+    for (const e of document.querySelectorAll('div,span')) {
+      if (e.children.length) continue; const k = e.textContent.trim(); if (!KEYS[k]) continue;
+      let p = e.parentElement, n = null; for (let i = 0; i < 3 && p && n === null; i++, p = p.parentElement) { const c = p.querySelector('.count'); if (c && /^\d+$/.test(c.textContent.trim())) n = +c.textContent.trim(); }
+      if (n !== null && n < KEYS[k][1]) out.push(KEYS[k][0] + ' ' + n);
+    }
+    window.__jmMaterial = out;
+  }
+  function punto() {
+    const mm = document.getElementById('minimap'); if (!mm || !mm.width) return;
+    const c = document.createElement('canvas'); c.width = 31; c.height = 31; c.getContext('2d').drawImage(mm, mm.width / 2 - 15, mm.height / 2 - 15, 31, 31, 0, 0, 31, 31);
+    const L = JSON.parse(localStorage.getItem('__jmPuntos') || '[]'); L.push({ t: Date.now(), img: c.toDataURL() }); localStorage.setItem('__jmPuntos', JSON.stringify(L));
+    try { guarda([Date.now(), 'PUNTO', String(L.length), 'A']); } catch (e) {}
+    return L.length;
   }
   let visto = null, dir = { dx: 0, dy: 1 }, busca = null;
   const sg = v => v > 0 ? 1 : v < 0 ? -1 : 0;
@@ -311,7 +347,7 @@
     const bm = all.find(e => e.textContent.trim() === 'Best Mage'), dn = all.find(e => e.textContent.trim() === 'Don Rascaditas');
     guarda([Date.now(), 'VISTA', ds.map(e => 'D' + rel(e)).join(';') + (bm ? ';B' + rel(bm) : '') + (dn ? ';N' + rel(dn) : '') + '@' + G.x + '_' + G.y, 'A']);
   }
-  const pintaR = () => { rb.style.display = charName() === LIDER ? '' : 'none'; rb.textContent = (recOn() ? '⏺ GRABANDO VIAJE · ' + G.pasos + ' pasos · ' + G.plantas + ' plantas' : '⏺ GRABAR VIAJE OFF'); rb.style.background = recOn() ? '#c0392b' : '#555'; };
+  const pintaR = () => { try { pintaP(); } catch (e) {} rb.style.display = charName() === LIDER ? '' : 'none'; rb.textContent = (recOn() ? '⏺ GRABANDO VIAJE · ' + G.pasos + ' pasos · ' + G.plantas + ' plantas' : '⏺ GRABAR VIAJE OFF'); rb.style.background = recOn() ? '#c0392b' : '#555'; };
   const guarda = p => { G.pend.push(p); };
   const vuelca = () => { try { localStorage.setItem('__jmGrabaG', JSON.stringify({ x: G.x, y: G.y, z: G.z, fx: G.fx, fy: G.fy, esc: G.esc, pasos: G.pasos, plantas: G.plantas })); } catch (e) {} if (!G.pend.length) return; try { const T = JSON.parse(localStorage.getItem('__jmCueva') || '[]'); localStorage.setItem('__jmCueva', JSON.stringify(T.concat(G.pend).slice(-6000))); G.pend = []; } catch (e) {} };
   rb.onclick = () => { const on = !recOn(); localStorage.setItem(KREC, on ? '1' : '0');
@@ -319,6 +355,11 @@
     else { guarda([Date.now(), 'FIN', G.pasos, 'A']); vuelca(); }
     S.L('grabar viaje ' + (on ? 'ON' : 'OFF')); pintaR(); };
   document.body.appendChild(rb);
+  const pb = document.createElement('div');
+  pb.style.cssText = 'position:fixed;right:8px;bottom:40px;z-index:2147483000;font:bold 12px system-ui,sans-serif;padding:4px 10px;border-radius:6px;cursor:pointer;user-select:none;color:#fff;background:#1565c0;display:none';
+  const pintaP = () => { pb.style.display = charName() === LIDER ? '' : 'none'; pb.textContent = '📍 PUNTO · ' + JSON.parse(localStorage.getItem('__jmPuntos') || '[]').length + ' guardados'; };
+  pb.onclick = () => { const n = punto(); S.L('punto ' + n); pintaP(); pb.style.background = '#2e7d32'; setTimeout(() => pb.style.background = '#1565c0', 600); };
+  document.body.appendChild(pb);
   // lo que hace Lady (solo pulsaciones reales): clics en pantalla y teclas F / flechas
   const tileDe = ev => { const sc = document.getElementById('screen'); if (!sc) return null; const r = sc.getBoundingClientRect(), T = r.width / 15; if (ev.clientX < r.x || ev.clientY < r.y || ev.clientX > r.right || ev.clientY > r.bottom) return null; return [Math.floor((ev.clientX - r.x) / T) - 7, Math.floor((ev.clientY - r.y) / T) - 5]; };
   const onDown = ev => { if (!ev.isTrusted || !recOn() || charName() !== LIDER) return; const t = tileDe(ev); if (!t) return; G.ultAcc = { t: Date.now(), a: (ev.button === 2 ? 'mano' : 'clic') + ':' + t[0] + '_' + t[1] }; if (ev.button === 2) guarda([Date.now(), 'ACC', G.ultAcc.a, 'A']); };
@@ -375,12 +416,12 @@
   let ocupado = false;
   function tick() {
     if (ocupado) return; ocupado = true;
-    try { const yo = charName(); if (SEGUIDORES[yo]) YO = yo; if (yo === LIDER || SEGUIDORES[yo]) noSummons(yo); if (yo === LIDER && trio()) pegaLady(); if (yo === LIDER && window.__LF && cd('libera', 3000) && trio()) libera(); if (S.on && SEGUIDORES[yo]) seguir(); if (yo === 'Best Mage' && hmmOn()) hmmDragons(); if (cd('pintaH', 1000)) { pintaH(); pintaV(); } if (yo === LIDER) { if (!recOn() && trio() && cd('autoRec', 5000)) rb.onclick(); if (recOn() && cd('grabar', 1000)) grabar(); if (recOn() && cd('vista', 2000)) vista(); if (recOn() && cd('dragones', 1000)) { const nd = battle().filter(w => /dragon/i.test(nm(w)) && pcOf(w) > 0).length; if (nd !== G.nd) { guarda([Date.now(), 'DRAGONES', nd + '@' + G.x + '_' + G.y, 'A']); G.nd = nd; } } if (cd('vuelca', 3000)) vuelca(); if (cd('pintaR', 1000)) pintaR(); } if (cd('pinta', 1000)) pinta(); }
+    try { const yo = charName(); if (SEGUIDORES[yo]) YO = yo; if (yo === LIDER || SEGUIDORES[yo]) noSummons(yo); if (yo === LIDER && trio()) { pegaLady(); recula(); } if (cd('material', 5000)) material(); if (yo === LIDER && window.__LF && cd('libera', 3000) && trio()) libera(); if (S.on && SEGUIDORES[yo]) seguir(); if (yo === 'Best Mage' && hmmOn()) hmmDragons(); if (cd('pintaH', 1000)) { pintaH(); pintaV(); } if (yo === LIDER) { if (!recOn() && trio() && cd('autoRec', 5000)) rb.onclick(); if (recOn() && cd('grabar', 1000)) grabar(); if (recOn() && cd('vista', 2000)) vista(); if (recOn() && cd('dragones', 1000)) { const nd = battle().filter(w => /dragon/i.test(nm(w)) && pcOf(w) > 0).length; if (nd !== G.nd) { guarda([Date.now(), 'DRAGONES', nd + '@' + G.x + '_' + G.y, 'A']); G.nd = nd; } } if (cd('vuelca', 3000)) vuelca(); if (cd('pintaR', 1000)) pintaR(); } if (cd('pinta', 1000)) pinta(); }
     catch (e) { S.err = String(e); } finally { ocupado = false; }
   }
   const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),200)'], { type: 'text/javascript' })));
   w.onmessage = tick;
-  S.stop = () => { for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'contextmenu']) window.removeEventListener(t, tapaClic, true); window.removeEventListener('keydown', tapaF1, true); window.removeEventListener('keyup', tapaF1, true); w.terminate(); bt.remove(); hb2.remove(); rb.remove(); vb.remove(); document.removeEventListener('mousedown', onDown, true); document.removeEventListener('keydown', onKey, true); vuelca(); };
+  S.stop = () => { try { pb.remove(); window.removeEventListener('keydown', onKs, true); window.removeEventListener('keyup', onKs, true); } catch (e) {} for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'contextmenu']) window.removeEventListener(t, tapaClic, true); window.removeEventListener('keydown', tapaF1, true); window.removeEventListener('keyup', tapaF1, true); w.terminate(); bt.remove(); hb2.remove(); rb.remove(); vb.remove(); document.removeEventListener('mousedown', onDown, true); document.removeEventListener('keydown', onKey, true); vuelca(); };
   S.L('v' + VER + ' activa'); console.log('[Minibia Seguir JM] v' + VER + ' activa (solo Don)');
 })();
 
@@ -392,7 +433,7 @@
   const R = 'JM-SRI/minibia-alertas';
   const MOD = [['seguir.js', () => true], ['curacion.js', () => !!window.__jmCura], ['alertas.js', () => !!window.__jmAlertas]];
   let et = null;
-  const chapa = () => { let b = document.getElementById('__jmAutoChapa'); if (!b) { b = document.createElement('div'); b.id = '__jmAutoChapa'; b.style.cssText = 'position:fixed;right:4px;bottom:2px;z-index:2147483646;font:10px monospace;color:#7f7;background:#000a;padding:1px 4px;pointer-events:none'; document.body.appendChild(b); } const sn = (window.__jmSeguir || {}).n || {}, cn = (window.__jmCura || {}).n || {}; b.textContent = 'seguir ' + ((window.__jmSeguir || {}).VER || '?') + ' · cura ' + ((window.__jmCura || {}).VER || '-') + ' · mirado ' + new Date().toLocaleTimeString().slice(0, 8) + ' · hmm ' + (sn.hmmd || sn.hmm || cn.hmm || 0) + ' · runas ' + (cn.runas || 0) + ' · sio ' + (cn.sio || 0) + ' · mass ' + (cn.masa || 0) + ' · exura ' + (cn.exura || 0) + ' · ' + ((window.__jmCura || {}).ult || ''); };
+  const chapa = () => { let b = document.getElementById('__jmAutoChapa'); if (!b) { b = document.createElement('div'); b.id = '__jmAutoChapa'; b.style.cssText = 'position:fixed;right:4px;bottom:2px;z-index:2147483646;font:10px monospace;color:#7f7;background:#000a;padding:1px 4px;pointer-events:none'; document.body.appendChild(b); } const sn = (window.__jmSeguir || {}).n || {}, cn = (window.__jmCura || {}).n || {}; const mat = window.__jmMaterial || []; b.style.color = mat.length ? '#f55' : '#7f7'; b.textContent = (mat.length ? '⚠ POCO: ' + mat.join(', ') + ' · ' : '') + 'seguir ' + ((window.__jmSeguir || {}).VER || '?') + ' · cura ' + ((window.__jmCura || {}).VER || '-') + ' · mirado ' + new Date().toLocaleTimeString().slice(0, 8) + ' · hmm ' + (sn.hmmd || sn.hmm || cn.hmm || 0) + ' · runas ' + (cn.runas || 0) + ' · sio ' + (cn.sio || 0) + ' · mass ' + (cn.masa || 0) + ' · exura ' + (cn.exura || 0) + ' · ' + ((window.__jmCura || {}).ult || ''); };
   async function mira() {
     try {
       const h = { Accept: 'application/vnd.github.sha' }; if (et) h['If-None-Match'] = et;
