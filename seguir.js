@@ -1,4 +1,6 @@
-// Minibia SEGUIR JM — v2.5.0 (19-12-2026, CEO: «voy a ir con Lady caminando; aprende lo que ha hecho en cada escalera; haré todo el viaje una vez y así sabes ir siempre»).
+// Minibia SEGUIR JM — v2.6.0 (19-12-2026, CEO: «Best Mage en cuanto minimizo ya no sigue; ponle el botón rojo-verde como el resto»).
+//   BEST MAGE: 3er botón «Tapada ✗/✓» (como el de Don): comparte la pestaña consigo misma (esta pestaña → Compartir) y así Chrome la sigue pintando tapada.
+// v2.5.0 (19-12-2026, CEO: «voy a ir con Lady caminando; aprende lo que ha hecho en cada escalera; haré todo el viaje una vez y así sabes ir siempre»).
 //   LADY: botón «⏺ GRABAR VIAJE» (abajo a la derecha, empieza OFF). ON: compara el minimapa cada 120 ms con el anterior para saber cuántas casillas
 //   se ha movido (sin buscar en el mapa entero: casi no gasta). Si el minimapa cambia entero = cambio de planta, y apunta QUÉ hizo justo antes
 //   (pisar / clic derecho en tal casilla / tecla Fx = cuerda…). Va a __jmCueva y el cargador lo manda al servidor cada 10 s.
@@ -24,7 +26,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '2.5.0';
+  const VER = '2.6.0';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', SEGUIDORES = { 'Don Rascaditas': { pega: true }, 'Best Mage': { pega: false, modos: true } }, KEY = '__jmSeguir2On';
   let YO = 'Don Rascaditas';
@@ -164,6 +166,24 @@
     if (cd('hmmd', 2000)) { pressMul(); S.n.hmmd = (S.n.hmmd || 0) + 1; }
   }
 
+  // ---- BEST MAGE: «Tapada» (pestaña compartida consigo misma = se sigue pintando aunque esté tapada/minimizada)
+  const vb = document.createElement('div');
+  vb.style.cssText = 'position:fixed;right:8px;bottom:72px;z-index:2147483000;font:bold 12px system-ui,sans-serif;padding:4px 10px;border-radius:6px;cursor:pointer;user-select:none;color:#fff;display:none';
+  const vivaOn = () => { const v = window.__bmViva; return !!(v && v.getVideoTracks().some(t => t.readyState === 'live')); };
+  const pintaV = () => { vb.style.display = charName() === 'Best Mage' ? '' : 'none'; vb.textContent = vivaOn() ? 'Tapada ✓ (sigue aunque minimices)' : 'Tapada ✗ (pulsa: esta pestaña → Compartir)'; vb.style.background = vivaOn() ? '#1f6f3a' : '#7a1f1f'; };
+  vb.onclick = async () => {
+    if (vivaOn()) return pintaV();
+    try {
+      const st = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 5 }, audio: false, preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude' });
+      window.__bmViva = st;
+      const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.srcObject = st;
+      v.style.cssText = 'position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;left:0;top:0'; document.documentElement.appendChild(v); v.play().catch(() => {});
+      st.getVideoTracks()[0].addEventListener('ended', () => { window.__bmViva = null; v.remove(); pintaV(); });
+    } catch (e) { S.L('tapada: ' + e); }
+    pintaV();
+  };
+  document.body.appendChild(vb);
+
   // ---- LADY: grabadora de viaje
   const KREC = '__jmGrabaViaje';
   const rb = document.createElement('div');
@@ -209,11 +229,11 @@
   let ocupado = false;
   function tick() {
     if (ocupado) return; ocupado = true;
-    try { const yo = charName(); if (SEGUIDORES[yo]) YO = yo; if (S.on && SEGUIDORES[yo]) seguir(); if (yo === 'Best Mage' && hmmOn()) hmmDragons(); if (cd('pintaH', 1000)) pintaH(); if (yo === LIDER) { if (recOn() && cd('grabar', 200)) grabar(); if (cd('vuelca', 3000)) vuelca(); if (cd('pintaR', 1000)) pintaR(); } if (cd('pinta', 1000)) pinta(); }
+    try { const yo = charName(); if (SEGUIDORES[yo]) YO = yo; if (S.on && SEGUIDORES[yo]) seguir(); if (yo === 'Best Mage' && hmmOn()) hmmDragons(); if (cd('pintaH', 1000)) { pintaH(); pintaV(); } if (yo === LIDER) { if (recOn() && cd('grabar', 200)) grabar(); if (cd('vuelca', 3000)) vuelca(); if (cd('pintaR', 1000)) pintaR(); } if (cd('pinta', 1000)) pinta(); }
     catch (e) { S.err = String(e); } finally { ocupado = false; }
   }
   const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),200)'], { type: 'text/javascript' })));
   w.onmessage = tick;
-  S.stop = () => { w.terminate(); bt.remove(); hb2.remove(); rb.remove(); document.removeEventListener('mousedown', onDown, true); document.removeEventListener('keydown', onKey, true); vuelca(); };
+  S.stop = () => { w.terminate(); bt.remove(); hb2.remove(); rb.remove(); vb.remove(); document.removeEventListener('mousedown', onDown, true); document.removeEventListener('keydown', onKey, true); vuelca(); };
   S.L('v' + VER + ' activa'); console.log('[Minibia Seguir JM] v' + VER + ' activa (solo Don)');
 })();
