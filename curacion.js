@@ -19,8 +19,10 @@
 // v2.8.0 (19-12-2026, CEO: «venimos full de mana fluids; life fluid nada, que solamente nos cure este señor»): KNIGHTS SIN life fluid.
 //   Siguen con exura ≤70% (su propio maná) y UH ≤30% (emergencia). BEST MAGE: sio al knight que baje del 80% (antes 50%).
 // v2.8.2 (CEO: «ponlo a 1200, llega todo el rato al máximo») · v2.8.1: HMM (F1 adori gran) con maná ≥ 1200 y SOLO si ningún knight está por debajo del 80%.
+// v2.9.0 (19-12-2026, CEO: «haces exevo pan pero no te comes lo de la backpack»): COMER busca la comida también por el NÚMERO del objeto
+//   (ids de comida de Tibia en src/clase/estilo/data-*) además de por su nombre; prueba con clic derecho y luego doble clic. Lo que encuentra va a S.comidaVista.
 (() => {
-  const VER = '2.8.2';
+  const VER = '2.9.0';
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   const BASE = {
@@ -70,9 +72,15 @@
     for (const e of document.querySelectorAll('div,span,td,li')) { if (e.children.length || e.textContent.trim() !== 'Food') continue; const m = (e.parentElement.textContent || '').match(/(\d{1,2}):(\d{2})/); if (m) return +m[1] + m[2] / 60; }
     return null;
   }
+  const ID_COMIDA = /(^|[^\d])(26(6[6-9]|7[0-9]|8[0-9]|9[0-6])|35(7[7-9]|8[0-9]|9[0-9]|0[0-6])|3600|3601|3602|3606|3607)([^\d]|$)/;
+  const txtDe = e => [e.getAttribute('title'), e.getAttribute('alt'), e.getAttribute('aria-label'), e.getAttribute('data-name'), e.getAttribute('data-item-name')].filter(Boolean).join(' ');
+  const idDe = e => [e.getAttribute('src'), e.getAttribute('class'), e.getAttribute('style'), e.getAttribute('data-id'), e.getAttribute('data-item'), e.getAttribute('data-item-id'), e.getAttribute('data-client-id'), e.getAttribute('data-server-id')].filter(Boolean).join(' ');
   function come() {
-    const cand = [...document.querySelectorAll('[title],[alt],[aria-label],[data-name],[data-item-name]')].filter(e => e.offsetParent && !e.closest('#battle-window') && COMIDA.test(e.getAttribute('title') || e.getAttribute('alt') || e.getAttribute('aria-label') || e.getAttribute('data-name') || e.getAttribute('data-item-name') || ''));
+    const todos = [...document.querySelectorAll('img,canvas,div,span')].filter(e => e.offsetParent && !e.closest('#battle-window') && !e.closest('#canvas-id') && !e.closest('#screen'));
+    const cand = todos.filter(e => COMIDA.test(txtDe(e)) || ID_COMIDA.test(idDe(e)));
+    S.comidaVista = cand.slice(0, 3).map(e => e.tagName + ' ' + (txtDe(e) || idDe(e)).slice(0, 80));
     const x = cand[0]; if (!x) { S.ult = 'no veo comida en la mochila'; return false; }
+    if (S.n.come && S.n.come % 2) { const r = x.getBoundingClientRect(), o = { bubbles: true, cancelable: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, button: 0, view: window }; x.dispatchEvent(new MouseEvent('dblclick', o)); }
     const r = x.getBoundingClientRect(), o = { bubbles: true, cancelable: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, button: 2, view: window };
     x.dispatchEvent(new PointerEvent('pointerdown', { ...o, buttons: 2, pointerId: 1, pointerType: 'mouse', isPrimary: true })); x.dispatchEvent(new MouseEvent('mousedown', { ...o, buttons: 2 }));
     setTimeout(() => { x.dispatchEvent(new PointerEvent('pointerup', { ...o, buttons: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true })); x.dispatchEvent(new MouseEvent('mouseup', { ...o, buttons: 0 })); x.dispatchEvent(new MouseEvent('contextmenu', { ...o, buttons: 0 })); }, 50);
