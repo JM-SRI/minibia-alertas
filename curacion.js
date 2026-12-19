@@ -49,8 +49,10 @@
 //   vivos en Battle y un DRAGON marcado → F8 (HMM) cada 2 s. Comparte exhausted con la UH, que va primero. Con 1 dragon, nada.
 // v3.4.1 (19-12-2026, CEO: «Lady se queda pillada»): mientras TÚ andas con las flechas (tecla real pulsada), el bot NO pulsa el exura
 //   salvo que la vida baje de 700: cada F3 sintético cortaba el paso que llevabas. Al soltar la flecha, vuelve a curar normal.
+// v3.5.0 (19-12-2026, CEO: «con 2 dragons, el mago exura gran mas res a ambos, tecla +»): BEST MAGE con ≥ 2 dragons vivos en Battle y un
+//   knight ≤ 85% → «+» del teclado numérico (mass healing, 150 maná) en vez del sio. Comparte el segundo de hechizo con el sio.
 (() => {
-  const VER = '3.4.1';
+  const VER = '3.5.0';
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   const BASE = {
@@ -62,7 +64,7 @@
 
   const KC = { H: 72, F1: 112, F2: 113, F3: 114, F4: 115, F5: 116, F6: 117, F7: 118, F8: 119, F9: 120, F10: 121, F11: 122, F12: 123 };
   const press = k => {
-    const o = k === 'H' ? { key: 'h', code: 'KeyH', keyCode: 72, which: 72, bubbles: true, cancelable: true, view: window } : k === 'Numpad0' ? { key: '0', code: 'Numpad0', keyCode: 96, which: 96, location: 3, bubbles: true, cancelable: true, view: window }
+    const o = k === 'NumpadAdd' ? { key: '+', code: 'NumpadAdd', keyCode: 107, which: 107, location: 3, bubbles: true, cancelable: true, view: window } : k === 'H' ? { key: 'h', code: 'KeyH', keyCode: 72, which: 72, bubbles: true, cancelable: true, view: window } : k === 'Numpad0' ? { key: '0', code: 'Numpad0', keyCode: 96, which: 96, location: 3, bubbles: true, cancelable: true, view: window }
       : { key: k, code: k, keyCode: KC[k], which: KC[k], bubbles: true, cancelable: true, view: window };
     if (k === 'Numpad0') { const o2 = { key: 'Insert', code: 'Numpad0', keyCode: 45, which: 45, location: 3, bubbles: true, cancelable: true, view: window }; setTimeout(() => { document.body.dispatchEvent(new KeyboardEvent('keydown', o2)); setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keyup', o2)), 60); }, 300); }
     document.body.dispatchEvent(new KeyboardEvent('keydown', o));
@@ -158,6 +160,11 @@
     let peor = null;
     for (const w of ws) { const n = Object.keys(SIO).find(k => w.textContent.includes(k)); if (!n) continue; const hb = w.querySelector('.battle-window-target-stats-bar.health'); const pc = hb ? parseFloat(hb.style.width) : NaN; if (pc > 0 && pc <= SIO_PC && (!peor || pc < peor.pc)) peor = { n, pc }; }
     S.alguienMal = !!peor;
+    const vivos = ws.filter(w => /dragon/i.test(w.textContent) && !Object.keys(SIO).some(k => w.textContent.includes(k))).filter(w => { const b = w.querySelector('.battle-window-target-stats-bar.health'); return !b || parseFloat(b.style.width) > 0; }).length;
+    if (vivos >= 2 && m.v >= 150) {
+      const pcs = ws.map(w => { const n = Object.keys(SIO).find(k => w.textContent.includes(k)); if (!n) return 101; const hb = w.querySelector('.battle-window-target-stats-bar.health'); return hb ? parseFloat(hb.style.width) : 101; });
+      if (Math.min(...pcs) <= 85 && cd('sio', 1000, Date.now())) { press('NumpadAdd'); S.n.masa = (S.n.masa || 0) + 1; S.ult = 'MASS HEAL (' + vivos + ' dragons)'; return; }
+    }
     if (peor && cd('sio', 1000, Date.now())) { press(SIO[peor.n]); S.n.sio = (S.n.sio || 0) + 1; S.ult = 'sio ' + peor.n + ' al ' + peor.pc + '%'; }
   }
   function tick() {
