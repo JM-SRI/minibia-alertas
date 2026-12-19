@@ -31,8 +31,10 @@
 //   __jmComidas y le da clic derecho (comer). La próxima vez la reconoce por la huella sin esperar al exevo pan.
 // v3.0.1 (19-12-2026, CEO: «poniendo otra vez el ring of healing»): el anillo SOLO si el maná lleva 4 s seguidos por debajo de 800
 //   (no por un bajón de un hechizo) y nunca antes de 2 min desde que se lo quitó. Se quita al pasar de 1000.
+// v3.0.2 (19-12-2026, CEO: «no paras de hacer exevo pan, estás haciendo comida por hacer»): COMIDA AUTOMÁTICA APAGADA del todo
+//   (no sabía comer → tiraba H cada 6 s). Se come a mano. Fuera también el cartel amarillo.
 (() => {
-  const VER = '3.0.1';
+  const VER = '3.0.2';
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   const BASE = {
@@ -138,7 +140,7 @@
   }
   function tick() {
     try {
-      if (charName() === 'Best Mage') { try { alimenta(); } catch (e) {} return mago(); }
+      if (charName() === 'Best Mage') { try { const d = document.querySelector('div[style*="2147483646"]'); if (d && /^COMIDA/.test(d.textContent)) d.remove(); } catch (e) {} return mago(); }
       const c = CHARS[charName()]; if (!c) return;
       const h = bar('health-bar'), m = bar('mana-bar'); if (!h || h.v <= 0) return;
       const t = Date.now(), pc = h.v * 100 / h.max;
