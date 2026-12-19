@@ -1,4 +1,5 @@
-// Minibia SEGUIR JM — v3.5.0 (19-12-2026, CEO: «te están dando los hits los cave dragon, aprende a ir un poquito más apartado»):
+// Minibia SEGUIR JM — v3.5.1 (19-12-2026, CEO: «está muy separado»): Best Mage vuelve a 2-3 casillas de Lady; se aparta del dragon solo sin pasar de 4.
+// v3.5.0 (19-12-2026, CEO: «te están dando los hits los cave dragon, aprende a ir un poquito más apartado»):
 //   BEST MAGE en A DISTANCIA: se queda a 4-5 casillas de Lady (antes 2-3) y si un dragon está a 2 casillas o menos de él, se APARTA un paso
 //   (flecha en dirección contraria al dragon), sin alejarse más de 7 de Lady.
 // v3.4.0 (19-12-2026, CEO: «la pantalla en sí, para entender cómo me llevo el dragón para que no le pegue a Best Mage»):
@@ -55,7 +56,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '3.5.0';
+  const VER = '3.5.1';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', SEGUIDORES = { 'Don Rascaditas': { pega: true }, 'Best Mage': { pega: false, modos: true } }, KEY = '__jmSeguir2On';
   let YO = 'Don Rascaditas';
@@ -178,8 +179,8 @@
     if (modo() === 'distancia') {                                 // Best Mage cazando: 2-3 casillas detrás, nunca encima
       const d = Math.max(Math.abs(o.dx), Math.abs(o.dy));
       const dr = dragonCerca();
-      if (dr && dr.dist <= 2 && d <= 6 && cd('aparta', 600)) { flecha({ dx: -sg(dr.dx) || (Math.random() < .5 ? 1 : -1) * (dr.dy ? 1 : 0), dy: -sg(dr.dy) }); S.n.aparta = (S.n.aparta || 0) + 1; S.L('me aparto del dragon (' + dr.dx + ',' + dr.dy + ')'); return; }
-      if (d > 5 && cd('clic', 600)) { casilla(o.dx - 4 * sg(o.dx), o.dy - 4 * sg(o.dy)); S.n.clic++; }
+      if (dr && dr.dist <= 1 && d <= 3 && cd('aparta', 600)) { flecha({ dx: -sg(dr.dx) || (Math.random() < .5 ? 1 : -1) * (dr.dy ? 1 : 0), dy: -sg(dr.dy) }); S.n.aparta = (S.n.aparta || 0) + 1; S.L('me aparto del dragon (' + dr.dx + ',' + dr.dy + ')'); return; }
+      if (d > 3 && cd('clic', 600)) { casilla(o.dx - 2 * sg(o.dx), o.dy - 2 * sg(o.dy)); S.n.clic++; }
       return;
     }
     if (!o.dx && !o.dy) return;                                   // encima de ella
