@@ -59,8 +59,10 @@
 //   UH (F9) ya con vida ≤ 550 (antes 400). BEST MAGE → mass healing en cuanto un knight baje del 90% (antes 85).
 // v3.6.1 (19-12-2026, CEO): con 1 dragon → FULL ATTACK (no balanced). La UH manda: los knights solo tiran HMM (F8) con vida > 700,
 //   así la runa nunca les quita el turno a la UH.
+// v3.7.0 (19-12-2026, CEO: «me da igual el coste»): KNIGHTS con vida ≤ 550 → COMBO UH (F9) + life fluid (F2) a la vez, cada segundo
+//   (el fluid va con su propio contador). BEST MAGE: sio al 85% y mana fluid con < 900 cazando.
 (() => {
-  const VER = '3.6.1';
+  const VER = '3.7.0';
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   const BASE = {
@@ -95,7 +97,7 @@
   const S = window.__jmCura = { VER, CHARS, last: {}, n: { fluid: 0, exura: 0, utani: 0, uh: 0 }, err: null };
   const cd = (k, ms, t) => { if (t - (S.last[k] || 0) < ms) return false; S.last[k] = t; return true; };
 
-  const SIO = { 'Lady Flow': 'F7', 'Don Rascaditas': 'F8' }, SIO_PC = 75, SIO_MANA = 70;
+  const SIO = { 'Lady Flow': 'F7', 'Don Rascaditas': 'F8' }, SIO_PC = 85, SIO_MANA = 70;
   let hpAnt = null;
   function mago() {
     const h = bar('health-bar'), m = bar('mana-bar'); if (!h || h.v <= 0 || !m) return;
@@ -105,7 +107,7 @@
     if (!caza) { S.last.escudo = 0; if ((h.v < 300 || h.v * 100 / h.max <= 60) && m.v >= 40 && cd('yo', 1000, t)) { press('F2'); return; } sio(); return runa(); }
     if ((h.v < 300 || h.v * 100 / h.max <= 60) && m.v >= 40 && cd('yo', 1000, t)) { press('F2'); S.n.gran = (S.n.gran || 0) + 1; return; }
     if (m.v >= 50 && ((baja && cd('escudoYa', 2000, t)) || cd('escudo', 180000, t))) { press('F3'); S.last.escudo = t; S.n.escudo = (S.n.escudo || 0) + 1; S.ult = 'utamo vita' + (baja ? ' (le bajó la vida)' : ''); return; }
-    if (m.v < 600 && cd('obj', 1000, t)) { press('F10'); S.n.mf = (S.n.mf || 0) + 1; S.ult = 'mana fluid (' + m.v + ')'; }
+    if (m.v < 900 && cd('obj', 1000, t)) { press('F10'); S.n.mf = (S.n.mf || 0) + 1; S.ult = 'mana fluid (' + m.v + ')'; }
     if (m.v >= 800) S.bajo = 0; else if (!S.bajo) S.bajo = t;
     S.anillo = localStorage.__jmAnillo === '1';
     if (!S.anillo && S.bajo && t - S.bajo > 4000 && t - (S.quitado || 0) > 120000 && cd('anillo', 3000, t)) { press('F11'); S.anillo = true; localStorage.__jmAnillo = '1'; localStorage.__jmAnilloQ = '0'; S.ult = 'ring of healing PUESTO (' + m.v + ')'; }
@@ -198,8 +200,7 @@
       const t = Date.now(), pc = h.v * 100 / h.max;
       // objetos (UH y fluid) comparten exhausted: uno por segundo, el UH primero si la vida está baja
       const nDr = dragonesVivos(); defensa(nDr, t);
-      if (c.uh && h.v <= (nDr >= 2 ? 550 : 400)) { if (cd('obj', 1000, t)) { press(c.uh.key); S.n.uh++; } }
-      else if (c.fluid && h.max - h.v >= c.fluid.falta) { if (cd('obj', 1000, t)) { press(c.fluid.key); S.n.fluid++; } }
+      if (c.uh && h.v <= 550) { if (cd('obj', 1000, t)) { press(c.uh.key); S.n.uh++; } if (cd('lfluid', 1000, t)) setTimeout(() => { press('F2'); S.n.fluid++; }, 150); }
       // el exura va aparte (hechizo): sin parar mientras falte vida
       if (c.exura && m && h.v < Math.min(900, h.max - 30) && (!FLE.size || h.v < 700) && m.v >= c.exura.mana && cd('exura', 1000, t)) { press(c.exura.key); S.n.exura++; }
       // varios dragons: HMM (F8) al dragon marcado hasta que quede uno
