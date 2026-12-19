@@ -1,4 +1,8 @@
-// Minibia SEGUIR JM — v2.1.0 (19-12-2026, CEO: «desarrolla algo para que me siga Don Rascaditas cíclicamente a Lady Flow y haga lo mismo, subir escaleras, etc.»).
+// Minibia SEGUIR JM — v2.2.0 (19-12-2026, CEO: «tienes que aprender qué tipo de subida hay: flechas, clic derecho o agujerito marrón con cuerda; bajar es solo ponerte encima»).
+//   APRENDE: cada vez que Lady desaparece, Don mira el minimapa alrededor (huella de la zona) y, cuando la vuelve a ver, apunta QUÉ funcionó
+//   (pisar / clic derecho / cuerda / de lado) para esa huella en localStorage __jmEscaleras. La próxima vez en ese sitio usa ese método AL MOMENTO.
+//   Sin aprender: primero pisar (bajar = ponerse encima), luego clic derecho, luego cuerda, luego los lados.
+// v2.1.0 (19-12-2026, CEO: «desarrolla algo para que me siga Don Rascaditas cíclicamente a Lady Flow y haga lo mismo, subir escaleras, etc.»).
 // SOLO en DON RASCADITAS. En Lady no hace NADA (ni graba, ni localiza, ni apaga su caza): cero lag.
 // Botón abajo a la derecha en Don: «👣 SEGUIR A LADY» ON/OFF. Empieza en OFF (de noche Don va solo en scarabs).
 //   ON: se pone en la MISMA casilla que Lady. Si hay bicho, pega al más herido (el que está bajando Lady); F8 HMM si huye (≤25%).
@@ -10,10 +14,10 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '2.1.0';
+  const VER = '2.2.0';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', YO = 'Don Rascaditas', KEY = '__jmSeguir2On';
-  const S = window.__jmSeguir = { VER, log: [], on: localStorage.getItem(KEY) === '1', n: { paso: 0, clic: 0, atk: 0, esc: 0, hmm: 0 } };
+  const S = window.__jmSeguir = { VER, log: [], mem: () => JSON.parse(localStorage.getItem('__jmEscaleras') || '{}'), on: localStorage.getItem(KEY) === '1', n: { paso: 0, clic: 0, atk: 0, esc: 0, hmm: 0 } };
   S.L = m => { S.log.push(new Date().toTimeString().slice(0, 8) + ' ' + m); if (S.log.length > 60) S.log.shift(); };
   const charName = () => { const e = document.querySelector('.character-select-row.selected .character-select-name'); return e ? e.textContent.trim() : ''; };
   const KC = { F1: 112, F5: 116, F8: 119, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
@@ -56,30 +60,59 @@
 
   let visto = null, dir = { dx: 0, dy: 1 }, busca = null;
   const sg = v => v > 0 ? 1 : v < 0 ? -1 : 0;
+  // ---- memoria de escaleras: huella del minimapa (15x11 alrededor de mí) -> método que funcionó
+  const cv = document.createElement('canvas'); cv.width = cv.height = 160; const cx = cv.getContext('2d', { willReadFrequently: true });
+  function huella() {
+    const mm = document.getElementById('minimap'); if (!mm) return null;
+    try { cx.clearRect(0, 0, 160, 160); cx.drawImage(mm, 0, 0, 160, 160); const d = cx.getImageData(73, 75, 15, 11).data; let h = 2166136261, n = 0;
+      for (let i = 0; i < d.length; i += 4) { const a = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2]; if (a === 0xff0000 || a === 0xffffff) continue; if (a) n++; h = Math.imul(h ^ a, 16777619) >>> 0; }
+      return n > 20 ? h.toString(36) : null; } catch (e) { return null; }
+  }
+  const MEM = (() => { try { return JSON.parse(localStorage.getItem('__jmEscaleras') || '{}'); } catch (e) { return {}; } })();
+  const apunta = (k, m) => { if (!k) return; MEM[k] = { m, d: busca ? busca.d : dir, n: ((MEM[k] || {}).n || 0) + 1 }; try { localStorage.setItem('__jmEscaleras', JSON.stringify(MEM)); } catch (e) {} S.L('APRENDIDO: aquí es «' + m + '» (' + Object.keys(MEM).length + ' sitios sabidos)'); };
+  const NOM = { pisar: 'pisar (flecha/encima)', mano: 'clic derecho (escalera de mano)', cuerda: 'cuerda F5 (agujero marrón)', lado: 'de lado' };
+  function haz(m, d, l) {
+    if (m === 'pisar') casilla(d.dx, d.dy);
+    else if (m === 'mano') { casilla(d.dx, d.dy, true); setTimeout(() => casilla(0, 0, true), 600); }
+    else if (m === 'cuerda') { press('F5'); setTimeout(() => casilla(d.dx, d.dy), 250); setTimeout(() => { press('F5'); setTimeout(() => casilla(0, 0), 250); }, 1200); }
+    else if (m === 'lado') casilla(l[0], l[1]);
+    busca.ult = m; busca.tu = Date.now(); S.L('pruebo ' + (NOM[m] || m) + (l ? ' (' + l + ')' : ''));
+  }
   function perdida() {
     const t = Date.now();
     if (!busca) {
       if (!visto || t - visto.t > 8000) return;
-      // 1) a donde la vi + un paso más en su dirección (ahí está la escalera/agujero)
-      const x = visto.dx + dir.dx, y = visto.dy + dir.dy;
-      casilla(x, y); S.n.esc++; S.L('Lady desaparece → voy a (' + x + ',' + y + '), su dirección ' + dir.dx + ',' + dir.dy);
-      busca = { t, f: 0, d: { ...dir } }; visto = null; return;
+      // 1) voy a donde la vi (si no estaba encima). Luego miro si este sitio ya lo conozco.
+      const k = huella();
+      busca = { t, f: 0, d: { ...dir }, k, ult: null, tu: 0 }; S.n.esc++;
+      if (visto.dx || visto.dy) { casilla(visto.dx, visto.dy); busca.t = t + 1200; S.L('Lady desaparece → voy a su última casilla (' + visto.dx + ',' + visto.dy + ')'); }
+      const sab = k && MEM[k];
+      if (sab) { busca.sabe = sab.m; S.L('este sitio lo conozco: «' + (NOM[sab.m] || sab.m) + '» (' + sab.n + ' veces)'); setTimeout(() => { if (busca) haz(sab.m, sab.d || busca.d, sab.m === 'lado' ? [sab.d.dx, sab.d.dy] : null); }, visto.dx || visto.dy ? 1300 : 0); }
+      visto = null; return;
     }
     const dt = t - busca.t, d = busca.d;
-    if (busca.f === 0 && dt > 3000) { busca.f = 1; casilla(0, 0, true); setTimeout(() => casilla(d.dx, d.dy, true), 600); S.L('sin verla → escalera de mano (mi casilla y la de delante)'); }
-    else if (busca.f === 1 && dt > 6000) { busca.f = 2; press('F5'); setTimeout(() => casilla(0, 0), 250); setTimeout(() => { press('F5'); setTimeout(() => casilla(d.dx, d.dy), 250); }, 1200); S.L('sin verla → cuerda F5 (mi casilla y la de delante)'); }
-    else if (busca.f >= 2 && busca.f <= 5 && dt > 9000 + (busca.f - 2) * 2000) {
-      const L = [[d.dy, -d.dx], [-d.dy, d.dx], [d.dx, d.dy], [-d.dx, -d.dy]][busca.f - 2]; busca.f++;
-      casilla(L[0], L[1]); S.L('sin verla → pruebo la casilla (' + L[0] + ',' + L[1] + ')');
+    if (dt < 0) return;
+    // orden sin aprender: pisar → clic derecho → cuerda → lados → pitido (si lo sabía, empieza por lo sabido y sigue con el resto)
+    const PLAN = ['pisar', 'mano', 'cuerda', 'lado', 'lado', 'lado', 'lado'];
+    const LADOS = [[d.dy, -d.dx], [-d.dy, d.dx], [d.dx, d.dy], [-d.dx, -d.dy]];
+    const espera = busca.sabe ? 3000 : 0;
+    if (busca.f < PLAN.length && dt > espera + busca.f * 3000) {
+      const m = PLAN[busca.f], l = m === 'lado' ? LADOS[busca.f - 3] : null; busca.f++;
+      if (m === busca.sabe && busca.f <= 3) return;
+      haz(m, d, l); if (l) busca.lado = { dx: l[0], dy: l[1] };
     }
-    else if (busca.f === 6 && dt > 25000) { busca.f = 7; pita(); S.L('⚠ 25 s sin ver a Lady → me quedo quieto, ven a por mí'); }
+    else if (busca.f >= PLAN.length && !busca.pito && dt > 25000) { busca.pito = 1; pita(); S.L('⚠ 25 s sin ver a Lady → me quedo quieto, ven a por mí'); }
   }
 
   function seguir() {
     const o = offset(); if (!o) return;
     pegar();
     if (o.fuera) return perdida();
-    if (busca) S.L('Lady otra vez a la vista (' + Math.round((Date.now() - busca.t) / 1000) + ' s)');
+    if (busca) {
+      S.L('Lady otra vez a la vista (' + Math.round((Date.now() - busca.t) / 1000) + ' s)');
+      if (busca.ult && Date.now() - busca.tu < 4500) { if (busca.ult === 'lado' && busca.lado) busca.d = busca.lado; apunta(busca.k, busca.ult); }
+      else if (!busca.ult) apunta(busca.k, 'pisar');           // la alcanzó solo yendo a su casilla = se baja pisando
+    }
     busca = null;
     if (o.dx || o.dy) dir = { dx: sg(o.dx), dy: sg(o.dy) };     // hacia dónde se ha ido Lady
     visto = { dx: o.dx, dy: o.dy, t: Date.now() };
@@ -93,7 +126,7 @@
 
   const bt = document.createElement('div');
   bt.style.cssText = 'position:fixed;right:8px;bottom:8px;z-index:2147483000;font:bold 12px system-ui,sans-serif;padding:4px 10px;border-radius:6px;cursor:pointer;user-select:none;color:#fff;display:none';
-  const pinta = () => { bt.style.display = charName() === YO ? '' : 'none'; bt.textContent = '👣 SEGUIR A LADY ' + (S.on ? 'ON' : 'OFF') + (S.on && busca ? ' · buscándola' : ''); bt.style.background = S.on ? '#1a7f37' : '#8a1c1c'; };
+  const pinta = () => { bt.style.display = charName() === YO ? '' : 'none'; bt.textContent = '👣 SEGUIR A LADY ' + (S.on ? 'ON' : 'OFF') + (S.on && busca ? ' · buscándola' : '') + ' · ' + Object.keys(MEM).length + ' escaleras sabidas'; bt.style.background = S.on ? '#1a7f37' : '#8a1c1c'; };
   bt.onclick = () => { S.on = !S.on; localStorage.setItem(KEY, S.on ? '1' : '0'); busca = null; visto = null; S.L(S.on ? 'ON' : 'OFF'); pinta(); };
   document.body.appendChild(bt);
 
