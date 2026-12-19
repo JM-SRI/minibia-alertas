@@ -29,8 +29,10 @@
 // v3.0.0 (19-12-2026): COMER APRENDIENDO. Los objetos de la mochila son dibujos (canvas en div.slot), sin nombre ni número.
 //   Al tirar exevo pan (H) mira qué casilla de la mochila ha cambiado: eso es la comida → apunta su dibujo (huella) en localStorage
 //   __jmComidas y le da clic derecho (comer). La próxima vez la reconoce por la huella sin esperar al exevo pan.
+// v3.0.1 (19-12-2026, CEO: «poniendo otra vez el ring of healing»): el anillo SOLO si el maná lleva 4 s seguidos por debajo de 800
+//   (no por un bajón de un hechizo) y nunca antes de 2 min desde que se lo quitó. Se quita al pasar de 1000.
 (() => {
-  const VER = '3.0.0';
+  const VER = '3.0.1';
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   const BASE = {
@@ -70,8 +72,9 @@
     if (!caza) { S.last.escudo = 0; if (h.v * 100 / h.max <= 60 && m.v >= 40 && cd('yo', 1000, t)) { press('F2'); return; } sio(); return runa(); }
     if (m.v >= 50 && ((baja && cd('escudoYa', 2000, t)) || cd('escudo', 180000, t))) { press('F3'); S.last.escudo = t; S.n.escudo = (S.n.escudo || 0) + 1; S.ult = 'utamo vita' + (baja ? ' (le bajó la vida)' : ''); return; }
     if (m.v < 600 && cd('obj', 1000, t)) { press('F10'); S.n.mf = (S.n.mf || 0) + 1; S.ult = 'mana fluid (' + m.v + ')'; }
-    if (!S.anillo && m.v < 800 && cd('anillo', 3000, t)) { press('F11'); S.anillo = true; S.ult = 'ring of healing PUESTO (' + m.v + ')'; }
-    else if ((S.anillo || !S.anilloVisto) && m.v >= 1000 && cd('anillo', 3000, t)) { press('Numpad0'); S.anillo = false; S.anilloVisto = true; S.ult = 'ring of healing QUITADO (maná ≥ 1000)'; }
+    if (m.v >= 800) S.bajo = 0; else if (!S.bajo) S.bajo = t;
+    if (!S.anillo && S.bajo && t - S.bajo > 4000 && t - (S.quitado || 0) > 120000 && cd('anillo', 3000, t)) { press('F11'); S.anillo = true; S.ult = 'ring of healing PUESTO (' + m.v + ')'; }
+    else if ((S.anillo || !S.anilloVisto) && m.v >= 1000 && cd('anillo', 3000, t)) { press('Numpad0'); S.anillo = false; S.anilloVisto = true; S.quitado = t; S.ult = 'ring of healing QUITADO (maná ≥ 1000)'; }
     if (h.v * 100 / h.max <= 60 && m.v >= 40 && cd('yo', 1000, t)) { press('F2'); S.n.gran = (S.n.gran || 0) + 1; return; }
     sio(); runa();
   }
