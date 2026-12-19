@@ -3,14 +3,17 @@
 // v2.0.0 (18-12-2026, CEO, DRAGONES): por lo que FALTA de vida, no por umbral fijo (el panel ya no lo pisa).
 //   F9 UH con vida < 500 (v2.0.1) · F2 life fluid si faltan 85 o más · F3 exura sin parar si faltan 60 o más (no comparte exhausted con el fluid)
 //   sin utani hur (el maná, solo para exura) · F8 HMM y F10 ring of healing a mano.
+// v2.1.0 (19-12-2026, CEO «coordina los tres»): por PORCENTAJE de vida.
+//   KNIGHTS (Lady y Don): F3 exura con vida ≤ 70% · F2 life fluid ≤ 40% · F9 UH ≤ 30%.
+//   BEST MAGE: F7 exura sio a Lady / F8 exura sio a Don cuando ese knight baja del 50% (vida leída en Battle), al más bajo primero, 1 por segundo, si tiene ≥ 70 de maná.
 (() => {
-  const VER = '2.0.1';
+  const VER = '2.1.0';
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   const BASE = {
-    uh:    { key: 'F9', hp: 500 },              // UH con vida < 500 (CEO 18-12)
-    fluid: { key: 'F2', falta: 85 },            // life fluid cuando faltan >= 85
-    exura: { key: 'F3', falta: 60, mana: 20 },  // exura cuando faltan >= 60 y hay 20 de maná
+    uh:    { key: 'F9', pc: 30 },               // UH con vida ≤ 30%
+    fluid: { key: 'F2', pc: 40 },               // life fluid ≤ 40%
+    exura: { key: 'F3', pc: 70, mana: 20 },     // exura ≤ 70% (su maná solo sirve para esto)
   };
   const CHARS = { 'Lady Flow': JSON.parse(JSON.stringify(BASE)), 'Don Rascaditas': JSON.parse(JSON.stringify(BASE)) };
 
@@ -33,16 +36,25 @@
   const S = window.__jmCura = { VER, CHARS, last: {}, n: { fluid: 0, exura: 0, utani: 0, uh: 0 }, err: null };
   const cd = (k, ms, t) => { if (t - (S.last[k] || 0) < ms) return false; S.last[k] = t; return true; };
 
+  const SIO = { 'Lady Flow': 'F7', 'Don Rascaditas': 'F8' }, SIO_PC = 50, SIO_MANA = 70;
+  function sio() {
+    const m = bar('mana-bar'); if (!m || m.v < SIO_MANA) return;
+    const ws = [...document.querySelectorAll('#battle-window .battle-window-target-wrapper')].filter(w => w.offsetParent);
+    let peor = null;
+    for (const w of ws) { const n = Object.keys(SIO).find(k => w.textContent.includes(k)); if (!n) continue; const hb = w.querySelector('.battle-window-target-stats-bar.health'); const pc = hb ? parseFloat(hb.style.width) : NaN; if (pc > 0 && pc <= SIO_PC && (!peor || pc < peor.pc)) peor = { n, pc }; }
+    if (peor && cd('sio', 1000, Date.now())) { press(SIO[peor.n]); S.n.sio = (S.n.sio || 0) + 1; S.ult = 'sio ' + peor.n + ' al ' + peor.pc + '%'; }
+  }
   function tick() {
     try {
+      if (charName() === 'Best Mage') return sio();
       const c = CHARS[charName()]; if (!c) return;
       const h = bar('health-bar'), m = bar('mana-bar'); if (!h || h.v <= 0) return;
-      const t = Date.now(), falta = h.max - h.v;
+      const t = Date.now(), pc = h.v * 100 / h.max;
       // objetos (UH y fluid) comparten exhausted: uno por segundo, el UH primero si la vida está baja
-      if (c.uh && h.v < c.uh.hp) { if (cd('obj', 1000, t)) { press(c.uh.key); S.n.uh++; } }
-      else if (c.fluid && falta >= c.fluid.falta) { if (cd('obj', 1000, t)) { press(c.fluid.key); S.n.fluid++; } }
+      if (c.uh && pc <= c.uh.pc) { if (cd('obj', 1000, t)) { press(c.uh.key); S.n.uh++; } }
+      else if (c.fluid && pc <= c.fluid.pc) { if (cd('obj', 1000, t)) { press(c.fluid.key); S.n.fluid++; } }
       // el exura va aparte (hechizo): sin parar mientras falte vida
-      if (c.exura && m && falta >= c.exura.falta && m.v >= c.exura.mana && cd('exura', 1000, t)) { press(c.exura.key); S.n.exura++; }
+      if (c.exura && m && pc <= c.exura.pc && m.v >= c.exura.mana && cd('exura', 1000, t)) { press(c.exura.key); S.n.exura++; }
     } catch (e) { S.err = String(e); }
   }
 
