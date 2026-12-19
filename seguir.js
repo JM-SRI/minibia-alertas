@@ -1,4 +1,7 @@
-// Minibia SEGUIR JM — v3.6.1 (19-12-2026): lleva dentro el AUTO-ACTUALIZADOR (cada 15 s, desde el propio juego).
+// Minibia SEGUIR JM — v3.7.0 (19-12-2026, CEO: «Best Mage se pone súper cerca del dragon»): ya no va a un punto fijo dando la vuelta a Lady
+//   (al rodearla pasaba junto al dragon). Ahora, si TODOS los dragons están a ≥ 3 de él y Lady a ≤ 4, NO se mueve. Si no, elige la casilla
+//   a ≤ 3 pasos de él que más le aleje del dragon más cercano sin pasar de 4 de Lady, y va con flechas paso a paso (no clic: el clic rodea).
+// v3.6.1 (19-12-2026): lleva dentro el AUTO-ACTUALIZADOR (cada 15 s, desde el propio juego).
 // v3.6.0 (19-12-2026, CEO: «sí, móntalo»): BEST MAGE en A DISTANCIA se pone DETRÁS de Lady, al lado CONTRARIO
 //   del dragon más cercano a ella (Lady en medio): objetivo = Lady + 2·dirección(Lady − dragon). Sin dragon: 2-3 casillas como antes.
 // v3.5.1 (19-12-2026, CEO: «está muy separado»): Best Mage vuelve a 2-3 casillas de Lady; se aparta del dragon solo sin pasar de 4.
@@ -59,7 +62,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '3.6.1';
+  const VER = '3.7.0';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', SEGUIDORES = { 'Don Rascaditas': { pega: true }, 'Best Mage': { pega: false, modos: true } }, KEY = '__jmSeguir2On';
   let YO = 'Don Rascaditas';
@@ -158,6 +161,13 @@
     else if (busca.f >= PLAN.length && !busca.pito && dt > 25000) { busca.pito = 1; pita(); S.L('⚠ 25 s sin ver a Lady → me quedo quieto, ven a por mí'); }
   }
 
+  function dragonesVista() {   // todos los dragons a la vista, en casillas respecto a mí
+    const cw = document.getElementById('canvas-id'), sc = document.getElementById('screen'); if (!cw || !sc) return [];
+    const T = sc.getBoundingClientRect().width / 15;
+    const all = [...cw.querySelectorAll('div,span')].filter(e => !e.children.length && e.offsetParent && e.textContent.trim().length < 30);
+    const a = all.find(e => e.textContent.trim() === YO); if (!a) return []; const ra = a.getBoundingClientRect();
+    return all.filter(e => /dragon/i.test(e.textContent)).map(e => { const r = e.getBoundingClientRect(); return { dx: Math.round((r.x + r.width / 2 - ra.x - ra.width / 2) / T), dy: Math.round((r.y - ra.y) / T) }; }).filter(q => Math.max(Math.abs(q.dx), Math.abs(q.dy)) <= 7);
+  }
   function dragonDeLady(o) {   // el dragon más cercano a LADY (en casillas respecto a mí), si está a ≤ 4 de ella
     const cw = document.getElementById('canvas-id'), sc = document.getElementById('screen'); if (!cw || !sc) return null;
     const T = sc.getBoundingClientRect().width / 15;
@@ -192,10 +202,23 @@
       const d = Math.max(Math.abs(o.dx), Math.abs(o.dy));
       const dr = dragonCerca();
       if (dr && dr.dist <= 1 && d <= 3 && cd('aparta', 600)) { flecha({ dx: -sg(dr.dx) || (Math.random() < .5 ? 1 : -1) * (dr.dy ? 1 : 0), dy: -sg(dr.dy) }); S.n.aparta = (S.n.aparta || 0) + 1; S.L('me aparto del dragon (' + dr.dx + ',' + dr.dy + ')'); return; }
-      const dl = dragonDeLady(o);
-      if (dl) {
-        const tx = o.dx + 2 * sg(o.dx - dl.dx), ty = o.dy + 2 * sg(o.dy - dl.dy);
-        if (Math.max(Math.abs(tx), Math.abs(ty)) > 0 && cd('detras', 800)) { casilla(tx, ty); S.n.detras = (S.n.detras || 0) + 1; }
+      const ds = dragonesVista();
+      if (ds.length) {
+        const dmin = (x, y) => Math.min(...ds.map(q => Math.max(Math.abs(q.dx - x), Math.abs(q.dy - y))));
+        const lad = (x, y) => Math.max(Math.abs(o.dx - x), Math.abs(o.dy - y));
+        if (dmin(0, 0) >= 3 && lad(0, 0) <= 4) return;          // bien colocado: quieto
+        let best = null;
+        for (let x = -3; x <= 3; x++) for (let y = -3; y <= 3; y++) {
+          const L = lad(x, y); if (L < 1 || L > 4) continue;     // nunca encima de Lady, nunca a más de 4
+          if (ds.some(q => q.dx === x && q.dy === y)) continue;
+          const sc = Math.min(dmin(x, y), 4) * 10 - Math.max(Math.abs(x), Math.abs(y)) * 2 - L;
+          if (!best || sc > best.sc) best = { x, y, sc };
+        }
+        if (best && (best.x || best.y) && cd('detras', 500)) {
+          const p = { dx: sg(best.x), dy: sg(best.y) };              // un paso hacia allí; si ese paso le deja pegado al dragon, prueba solo en x o solo en y
+          const op = [p, { dx: p.dx, dy: 0 }, { dx: 0, dy: p.dy }].filter(q => (q.dx || q.dy) && dmin(q.dx, q.dy) >= Math.min(dmin(0, 0), 2));
+          if (op.length) { flecha(op[0]); S.n.detras = (S.n.detras || 0) + 1; }
+        }
         return;
       }
       if (d > 3 && cd('clic', 600)) { casilla(o.dx - 2 * sg(o.dx), o.dy - 2 * sg(o.dy)); S.n.clic++; }
