@@ -1,4 +1,8 @@
-// Minibia SEGUIR JM — v2.4.0 (19-12-2026, CEO: «ponme el botón de HMM, solo a lo que se llame Dragon»).
+// Minibia SEGUIR JM — v2.5.0 (19-12-2026, CEO: «voy a ir con Lady caminando; aprende lo que ha hecho en cada escalera; haré todo el viaje una vez y así sabes ir siempre»).
+//   LADY: botón «⏺ GRABAR VIAJE» (abajo a la derecha, empieza OFF). ON: compara el minimapa cada 120 ms con el anterior para saber cuántas casillas
+//   se ha movido (sin buscar en el mapa entero: casi no gasta). Si el minimapa cambia entero = cambio de planta, y apunta QUÉ hizo justo antes
+//   (pisar / clic derecho en tal casilla / tecla Fx = cuerda…). Va a __jmCueva y el cargador lo manda al servidor cada 10 s.
+// v2.4.0 (19-12-2026, CEO: «ponme el botón de HMM, solo a lo que se llame Dragon»).
 //   BEST MAGE: 2º botón «🔮 HMM DRAGONS» (empieza OFF). ON: si en Battle hay un bicho cuyo nombre lleva «Dragon» (Dragon, Cave Dragon, Dragon Lord…),
 //   lo marca (el más herido = el que pega Lady) y tira la HMM con Num* cada 2 s. A cualquier otro bicho NO le hace nada.
 // v2.3.0 (19-12-2026, CEO: «yo manejo a Lady y que le sigan el resto; en Cave Dragon Best Mage a distancia»).
@@ -20,7 +24,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '2.4.0';
+  const VER = '2.5.0';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', SEGUIDORES = { 'Don Rascaditas': { pega: true }, 'Best Mage': { pega: false, modos: true } }, KEY = '__jmSeguir2On';
   let YO = 'Don Rascaditas';
@@ -160,14 +164,56 @@
     if (cd('hmmd', 2000)) { pressMul(); S.n.hmmd = (S.n.hmmd || 0) + 1; }
   }
 
+  // ---- LADY: grabadora de viaje
+  const KREC = '__jmGrabaViaje';
+  const rb = document.createElement('div');
+  rb.style.cssText = 'position:fixed;right:8px;bottom:8px;z-index:2147483000;font:bold 12px system-ui,sans-serif;padding:4px 10px;border-radius:6px;cursor:pointer;user-select:none;color:#fff;display:none';
+  const recOn = () => localStorage.getItem(KREC) === '1';
+  const G = { prev: null, x: 0, y: 0, z: 0, esc: {}, pend: [], ultAcc: null, pasos: 0, plantas: 0, w: 0, h: 0 };
+  const mc = document.createElement('canvas'), mx = mc.getContext('2d', { willReadFrequently: true });
+  const pintaR = () => { rb.style.display = charName() === LIDER ? '' : 'none'; rb.textContent = (recOn() ? '⏺ GRABANDO VIAJE · ' + G.pasos + ' pasos · ' + G.plantas + ' plantas' : '⏺ GRABAR VIAJE OFF'); rb.style.background = recOn() ? '#c0392b' : '#555'; };
+  const guarda = p => { G.pend.push(p); };
+  const vuelca = () => { if (!G.pend.length) return; try { const T = JSON.parse(localStorage.getItem('__jmCueva') || '[]'); localStorage.setItem('__jmCueva', JSON.stringify(T.concat(G.pend).slice(-6000))); G.pend = []; } catch (e) {} };
+  rb.onclick = () => { const on = !recOn(); localStorage.setItem(KREC, on ? '1' : '0');
+    if (on) { localStorage.setItem('__jmCueva', '[]'); localStorage.setItem('__jmCuevaEnv', '0'); Object.assign(G, { prev: null, x: 0, y: 0, z: 0, esc: {}, pend: [], pasos: 0, plantas: 0 }); guarda([Date.now(), 'INICIO', VER, 'A']); }
+    else { guarda([Date.now(), 'FIN', G.pasos, 'A']); vuelca(); }
+    S.L('grabar viaje ' + (on ? 'ON' : 'OFF')); pintaR(); };
+  document.body.appendChild(rb);
+  // lo que hace Lady (solo pulsaciones reales): clics en pantalla y teclas F / flechas
+  const tileDe = ev => { const sc = document.getElementById('screen'); if (!sc) return null; const r = sc.getBoundingClientRect(), T = r.width / 15; if (ev.clientX < r.x || ev.clientY < r.y || ev.clientX > r.right || ev.clientY > r.bottom) return null; return [Math.floor((ev.clientX - r.x) / T) - 7, Math.floor((ev.clientY - r.y) / T) - 5]; };
+  const onDown = ev => { if (!ev.isTrusted || !recOn() || charName() !== LIDER) return; const t = tileDe(ev); if (!t) return; G.ultAcc = { t: Date.now(), a: (ev.button === 2 ? 'mano' : 'clic') + ':' + t[0] + '_' + t[1] }; if (ev.button === 2) guarda([Date.now(), 'ACC', G.ultAcc.a, 'A']); };
+  const onKey = ev => { if (!ev.isTrusted || !recOn() || charName() !== LIDER) return; const k = ev.code || ev.key; if (/^Arrow/.test(k)) { G.ultAcc = { t: Date.now(), a: 'flecha:' + k.slice(5) }; return; } if (/^(F\d+|Numpad)/.test(k)) { G.ultAcc = { t: Date.now(), a: 'tecla:' + k }; guarda([Date.now(), 'ACC', G.ultAcc.a, 'A']); } };
+  document.addEventListener('mousedown', onDown, true); document.addEventListener('keydown', onKey, true);
+  function grabar() {
+    const mm = document.getElementById('minimap'); if (!mm || !mm.width) return;
+    const W = mm.width, H = mm.height; if (mc.width !== W) { mc.width = W; mc.height = H; }
+    mx.drawImage(mm, 0, 0); const d = mx.getImageData(0, 0, W, H).data;
+    const p = G.prev; G.prev = d; if (!p || G.w !== W) { G.w = W; G.h = H; return; }
+    // mejor desplazamiento en ±10 px sobre un trozo central
+    const c0x = W >> 1, c0y = H >> 1, R = Math.min(30, (W >> 2)); let best = null;
+    for (let sy = -8; sy <= 8; sy++) for (let sx = -8; sx <= 8; sx++) { let mal = 0, n = 0;
+      for (let y = c0y - R; y < c0y + R; y += 3) for (let x = c0x - R; x < c0x + R; x += 3) { const i = (y * W + x) * 4, j = ((y + sy) * W + (x + sx)) * 4; n++; if (d[i] !== p[j] || d[i + 1] !== p[j + 1] || d[i + 2] !== p[j + 2]) { if (++mal > n * 0.5 + 40) break; } }
+      const e = mal / n; if (!best || e < best.e) best = { e, sx, sy }; }
+    if (best.e > 0.35) {                                            // el minimapa ha cambiado entero: OTRA PLANTA
+      const a = G.ultAcc && Date.now() - G.ultAcc.t < 4000 ? G.ultAcc.a : 'pisar';
+      G.z++; G.plantas++; guarda([Date.now(), 'PLANTA', a + '@' + G.x + '_' + G.y, 'A']); guarda([Date.now(), G.x, G.y, G.z]); S.L('cambio de planta: ' + a); return; }
+    if (best.sx || best.sy) {                                        // el mapa se mueve al revés que Lady
+      const k = Math.max(Math.abs(best.sx), Math.abs(best.sy)); G.esc[k] = (G.esc[k] || 0) + 1;
+      const esc = +Object.keys(G.esc).sort((a, b) => G.esc[b] - G.esc[a])[0] || 1;
+      G.fx = (G.fx || 0) - best.sx; G.fy = (G.fy || 0) - best.sy;
+      const nx = Math.round(G.fx / esc), ny = Math.round(G.fy / esc);
+      if (nx !== G.x || ny !== G.y) { G.x = nx; G.y = ny; G.pasos++; guarda([Date.now(), G.x, G.y, G.z]); }
+    }
+  }
+
   let ocupado = false;
   function tick() {
     if (ocupado) return; ocupado = true;
-    try { const yo = charName(); if (SEGUIDORES[yo]) YO = yo; if (S.on && SEGUIDORES[yo]) seguir(); if (yo === 'Best Mage' && hmmOn()) hmmDragons(); if (cd('pintaH', 1000)) pintaH(); if (cd('pinta', 1000)) pinta(); }
+    try { const yo = charName(); if (SEGUIDORES[yo]) YO = yo; if (S.on && SEGUIDORES[yo]) seguir(); if (yo === 'Best Mage' && hmmOn()) hmmDragons(); if (cd('pintaH', 1000)) pintaH(); if (yo === LIDER) { if (recOn() && cd('grabar', 200)) grabar(); if (cd('vuelca', 3000)) vuelca(); if (cd('pintaR', 1000)) pintaR(); } if (cd('pinta', 1000)) pinta(); }
     catch (e) { S.err = String(e); } finally { ocupado = false; }
   }
   const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),200)'], { type: 'text/javascript' })));
   w.onmessage = tick;
-  S.stop = () => { w.terminate(); bt.remove(); hb2.remove(); };
+  S.stop = () => { w.terminate(); bt.remove(); hb2.remove(); rb.remove(); document.removeEventListener('mousedown', onDown, true); document.removeEventListener('keydown', onKey, true); vuelca(); };
   S.L('v' + VER + ' activa'); console.log('[Minibia Seguir JM] v' + VER + ' activa (solo Don)');
 })();
