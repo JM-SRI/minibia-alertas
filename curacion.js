@@ -52,8 +52,10 @@
 // v3.5.0 (19-12-2026, CEO: «con 2 dragons, el mago exura gran mas res a ambos, tecla +»): BEST MAGE con ≥ 2 dragons vivos en Battle y un
 //   knight ≤ 85% → «+» del teclado numérico (mass healing, 150 maná) en vez del sio. Comparte el segundo de hechizo con el sio.
 // v3.5.1 (19-12-2026, CEO): sio con 1 dragon al 75% (antes 60: «baja muy rápido»). Mass healing cuesta 120 → basta con 120 de maná.
+// v3.5.2 (19-12-2026, CEO: «no has hecho el mass healing con dos dragons»): el «+» se manda de las DOS formas (numérico y el «+» de al lado
+//   de la Ñ, teclado español), por si la tecla puesta es la otra.
 (() => {
-  const VER = '3.5.1';
+  const VER = '3.5.2';
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   const BASE = {
@@ -70,6 +72,7 @@
     if (k === 'Numpad0') { const o2 = { key: 'Insert', code: 'Numpad0', keyCode: 45, which: 45, location: 3, bubbles: true, cancelable: true, view: window }; setTimeout(() => { document.body.dispatchEvent(new KeyboardEvent('keydown', o2)); setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keyup', o2)), 60); }, 300); }
     document.body.dispatchEvent(new KeyboardEvent('keydown', o));
     setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keyup', o)), 40);
+    if (k === 'NumpadAdd') { const o3 = { key: '+', code: 'BracketRight', keyCode: 187, which: 187, bubbles: true, cancelable: true, view: window }; setTimeout(() => { document.body.dispatchEvent(new KeyboardEvent('keydown', o3)); setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keyup', o3)), 40); }, 120); }
   };
   const bar = id => {
     const e = document.querySelector('#' + id + ' .percentage');
