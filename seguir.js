@@ -1,4 +1,5 @@
-// Minibia SEGUIR JM — v3.7.0 (19-12-2026, CEO: «Best Mage se pone súper cerca del dragon»): ya no va a un punto fijo dando la vuelta a Lady
+// Minibia SEGUIR JM — v3.7.1 (19-12-2026, CEO: «sin dragons, más cerca mío, se queda arrastrado»): sin dragons, Best Mage va a 1 casilla de Lady y re-apunta cada 300 ms, como Don.
+// v3.7.0 (19-12-2026, CEO: «Best Mage se pone súper cerca del dragon»): ya no va a un punto fijo dando la vuelta a Lady
 //   (al rodearla pasaba junto al dragon). Ahora, si TODOS los dragons están a ≥ 3 de él y Lady a ≤ 4, NO se mueve. Si no, elige la casilla
 //   a ≤ 3 pasos de él que más le aleje del dragon más cercano sin pasar de 4 de Lady, y va con flechas paso a paso (no clic: el clic rodea).
 // v3.6.1 (19-12-2026): lleva dentro el AUTO-ACTUALIZADOR (cada 15 s, desde el propio juego).
@@ -62,7 +63,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '3.7.0';
+  const VER = '3.7.1';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', SEGUIDORES = { 'Don Rascaditas': { pega: true }, 'Best Mage': { pega: false, modos: true } }, KEY = '__jmSeguir2On';
   let YO = 'Don Rascaditas';
@@ -221,7 +222,7 @@
         }
         return;
       }
-      if (d > 3 && cd('clic', 600)) { casilla(o.dx - 2 * sg(o.dx), o.dy - 2 * sg(o.dy)); S.n.clic++; }
+      if (d > 1 && cd('clic', 300)) { casilla(o.dx - sg(o.dx), o.dy - sg(o.dy)); S.n.clic++; }
       return;
     }
     if (!o.dx && !o.dy) return;                                   // encima de ella
