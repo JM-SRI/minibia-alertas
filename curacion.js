@@ -51,8 +51,9 @@
 //   salvo que la vida baje de 700: cada F3 sintético cortaba el paso que llevabas. Al soltar la flecha, vuelve a curar normal.
 // v3.5.0 (19-12-2026, CEO: «con 2 dragons, el mago exura gran mas res a ambos, tecla +»): BEST MAGE con ≥ 2 dragons vivos en Battle y un
 //   knight ≤ 85% → «+» del teclado numérico (mass healing, 150 maná) en vez del sio. Comparte el segundo de hechizo con el sio.
+// v3.5.1 (19-12-2026, CEO): sio con 1 dragon al 75% (antes 60: «baja muy rápido»). Mass healing cuesta 120 → basta con 120 de maná.
 (() => {
-  const VER = '3.5.0';
+  const VER = '3.5.1';
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   const BASE = {
@@ -86,7 +87,7 @@
   const S = window.__jmCura = { VER, CHARS, last: {}, n: { fluid: 0, exura: 0, utani: 0, uh: 0 }, err: null };
   const cd = (k, ms, t) => { if (t - (S.last[k] || 0) < ms) return false; S.last[k] = t; return true; };
 
-  const SIO = { 'Lady Flow': 'F7', 'Don Rascaditas': 'F8' }, SIO_PC = 60, SIO_MANA = 70;
+  const SIO = { 'Lady Flow': 'F7', 'Don Rascaditas': 'F8' }, SIO_PC = 75, SIO_MANA = 70;
   let hpAnt = null;
   function mago() {
     const h = bar('health-bar'), m = bar('mana-bar'); if (!h || h.v <= 0 || !m) return;
@@ -161,7 +162,7 @@
     for (const w of ws) { const n = Object.keys(SIO).find(k => w.textContent.includes(k)); if (!n) continue; const hb = w.querySelector('.battle-window-target-stats-bar.health'); const pc = hb ? parseFloat(hb.style.width) : NaN; if (pc > 0 && pc <= SIO_PC && (!peor || pc < peor.pc)) peor = { n, pc }; }
     S.alguienMal = !!peor;
     const vivos = ws.filter(w => /dragon/i.test(w.textContent) && !Object.keys(SIO).some(k => w.textContent.includes(k))).filter(w => { const b = w.querySelector('.battle-window-target-stats-bar.health'); return !b || parseFloat(b.style.width) > 0; }).length;
-    if (vivos >= 2 && m.v >= 150) {
+    if (vivos >= 2 && m.v >= 120) {
       const pcs = ws.map(w => { const n = Object.keys(SIO).find(k => w.textContent.includes(k)); if (!n) return 101; const hb = w.querySelector('.battle-window-target-stats-bar.health'); return hb ? parseFloat(hb.style.width) : 101; });
       if (Math.min(...pcs) <= 85 && cd('sio', 1000, Date.now())) { press('NumpadAdd'); S.n.masa = (S.n.masa || 0) + 1; S.ult = 'MASS HEAL (' + vivos + ' dragons)'; return; }
     }
