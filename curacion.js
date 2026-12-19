@@ -18,8 +18,9 @@
 //   en Skills; si < 15 min → H (exevo pan) y come: clic derecho en un objeto de comida de la mochila (lo reconoce por su nombre: ham, meat, fish…).
 // v2.8.0 (19-12-2026, CEO: «venimos full de mana fluids; life fluid nada, que solamente nos cure este señor»): KNIGHTS SIN life fluid.
 //   Siguen con exura ≤70% (su propio maná) y UH ≤30% (emergencia). BEST MAGE: sio al knight que baje del 80% (antes 50%).
+// v2.8.1 (19-12-2026, CEO: Best Mage tiene 1.290 de maná máximo): HMM (F1 adori gran) con maná ≥ 1000 y SOLO si ningún knight está por debajo del 80%.
 (() => {
-  const VER = '2.8.0';
+  const VER = '2.8.1';
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   const BASE = {
@@ -55,7 +56,7 @@
     const h = bar('health-bar'), m = bar('mana-bar'); if (!h || h.v <= 0 || !m) return;
     const t = Date.now(), baja = hpAnt !== null && h.v < hpAnt; hpAnt = h.v;
     const caza = localStorage.getItem('__jmSeguir2On') === '2' || localStorage.getItem('__jmHmmDragon') === '1';
-    const runa = () => { const mm = bar('mana-bar'); if (mm && mm.v >= 1200 && cd('runa', 2000, Date.now())) { press('F1'); S.n.runas = (S.n.runas || 0) + 1; } };
+    const runa = () => { const mm = bar('mana-bar'); if (mm && mm.v >= 1000 && !S.alguienMal && cd('runa', 2000, Date.now())) { press('F1'); S.n.runas = (S.n.runas || 0) + 1; } };
     if (!caza) { S.last.escudo = 0; if (h.v * 100 / h.max <= 60 && m.v >= 40 && cd('yo', 1000, t)) { press('F2'); return; } sio(); return runa(); }
     if (m.v >= 50 && ((baja && cd('escudoYa', 2000, t)) || cd('escudo', 180000, t))) { press('F3'); S.last.escudo = t; S.n.escudo = (S.n.escudo || 0) + 1; S.ult = 'utamo vita' + (baja ? ' (le bajó la vida)' : ''); return; }
     if (m.v < 600 && cd('obj', 1000, t)) { press('F10'); S.n.mf = (S.n.mf || 0) + 1; S.ult = 'mana fluid (' + m.v + ')'; }
@@ -88,6 +89,7 @@
     const ws = [...document.querySelectorAll('#battle-window .battle-window-target-wrapper')].filter(w => w.offsetParent);
     let peor = null;
     for (const w of ws) { const n = Object.keys(SIO).find(k => w.textContent.includes(k)); if (!n) continue; const hb = w.querySelector('.battle-window-target-stats-bar.health'); const pc = hb ? parseFloat(hb.style.width) : NaN; if (pc > 0 && pc <= SIO_PC && (!peor || pc < peor.pc)) peor = { n, pc }; }
+    S.alguienMal = !!peor;
     if (peor && cd('sio', 1000, Date.now())) { press(SIO[peor.n]); S.n.sio = (S.n.sio || 0) + 1; S.ult = 'sio ' + peor.n + ' al ' + peor.pc + '%'; }
   }
   function tick() {
