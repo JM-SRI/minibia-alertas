@@ -6,8 +6,10 @@
 // v2.1.0 (19-12-2026, CEO «coordina los tres»): por PORCENTAJE de vida.
 //   KNIGHTS (Lady y Don): F3 exura con vida ≤ 70% · F2 life fluid ≤ 40% · F9 UH ≤ 30%.
 //   BEST MAGE: F7 exura sio a Lady / F8 exura sio a Don cuando ese knight baja del 50% (vida leída en Battle), al más bajo primero, 1 por segundo, si tiene ≥ 70 de maná.
+// v2.2.0 (19-12-2026, CEO): BEST MAGE va SIEMPRE con utamo vita (F3): lo relanza cada 3 min y AL MOMENTO si le baja la vida
+//   (con escudo, el golpe va al maná; si baja la vida es que no lo tiene). F2 exura gran a sí mismo con vida ≤ 60%. Orden: escudo → su vida → sio a los knights.
 (() => {
-  const VER = '2.1.0';
+  const VER = '2.2.0';
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   const BASE = {
@@ -37,6 +39,14 @@
   const cd = (k, ms, t) => { if (t - (S.last[k] || 0) < ms) return false; S.last[k] = t; return true; };
 
   const SIO = { 'Lady Flow': 'F7', 'Don Rascaditas': 'F8' }, SIO_PC = 50, SIO_MANA = 70;
+  let hpAnt = null;
+  function mago() {
+    const h = bar('health-bar'), m = bar('mana-bar'); if (!h || h.v <= 0 || !m) return;
+    const t = Date.now(), baja = hpAnt !== null && h.v < hpAnt; hpAnt = h.v;
+    if (m.v >= 50 && ((baja && cd('escudoYa', 2000, t)) || cd('escudo', 180000, t))) { press('F3'); S.last.escudo = t; S.n.escudo = (S.n.escudo || 0) + 1; S.ult = 'utamo vita' + (baja ? ' (le bajó la vida)' : ''); return; }
+    if (h.v * 100 / h.max <= 60 && m.v >= 40 && cd('yo', 1000, t)) { press('F2'); S.n.gran = (S.n.gran || 0) + 1; return; }
+    sio();
+  }
   function sio() {
     const m = bar('mana-bar'); if (!m || m.v < SIO_MANA) return;
     const ws = [...document.querySelectorAll('#battle-window .battle-window-target-wrapper')].filter(w => w.offsetParent);
@@ -46,7 +56,7 @@
   }
   function tick() {
     try {
-      if (charName() === 'Best Mage') return sio();
+      if (charName() === 'Best Mage') return mago();
       const c = CHARS[charName()]; if (!c) return;
       const h = bar('health-bar'), m = bar('mana-bar'); if (!h || h.v <= 0) return;
       const t = Date.now(), pc = h.v * 100 / h.max;
