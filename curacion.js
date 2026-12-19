@@ -26,8 +26,11 @@
 //   pasa de 1000 (antes esperaba al 97% y, con las HMM, nunca llegaba → se quedaba puesto). Al cargar, si hay ≥ 800, Num0 por si estaba puesto.
 // v2.9.3 (19-12-2026): DIAGNÓSTICO de comida en Best Mage: cartelito abajo a la izquierda con cómo pinta el juego los objetos de la mochila
 //   (para enseñarle a reconocer la comida). Solo mira, no toca nada. Se quita en cuanto sepa comer.
+// v3.0.0 (19-12-2026): COMER APRENDIENDO. Los objetos de la mochila son dibujos (canvas en div.slot), sin nombre ni número.
+//   Al tirar exevo pan (H) mira qué casilla de la mochila ha cambiado: eso es la comida → apunta su dibujo (huella) en localStorage
+//   __jmComidas y le da clic derecho (comer). La próxima vez la reconoce por la huella sin esperar al exevo pan.
 (() => {
-  const VER = '2.9.3';
+  const VER = '3.0.0';
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   const BASE = {
@@ -80,31 +83,47 @@
   const ID_COMIDA = /(^|[^\d])(26(6[6-9]|7[0-9]|8[0-9]|9[0-6])|35(7[7-9]|8[0-9]|9[0-9]|0[0-6])|3600|3601|3602|3606|3607)([^\d]|$)/;
   const txtDe = e => [e.getAttribute('title'), e.getAttribute('alt'), e.getAttribute('aria-label'), e.getAttribute('data-name'), e.getAttribute('data-item-name')].filter(Boolean).join(' ');
   const idDe = e => [e.getAttribute('src'), e.getAttribute('class'), e.getAttribute('style'), e.getAttribute('data-id'), e.getAttribute('data-item'), e.getAttribute('data-item-id'), e.getAttribute('data-client-id'), e.getAttribute('data-server-id')].filter(Boolean).join(' ');
-  function come() {
-    const todos = [...document.querySelectorAll('img,canvas,div,span')].filter(e => e.offsetParent && !e.closest('#battle-window') && !e.closest('#canvas-id') && !e.closest('#screen'));
-    const cand = todos.filter(e => COMIDA.test(txtDe(e)) || ID_COMIDA.test(idDe(e)));
-    S.comidaVista = cand.slice(0, 3).map(e => e.tagName + ' ' + (txtDe(e) || idDe(e)).slice(0, 80));
-    const x = cand[0]; if (!x) { S.ult = 'no veo comida en la mochila'; return false; }
-    if (S.n.come && S.n.come % 2) { const r = x.getBoundingClientRect(), o = { bubbles: true, cancelable: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, button: 0, view: window }; x.dispatchEvent(new MouseEvent('dblclick', o)); }
+  const KCOM = '__jmComidas';
+  const comidas = () => { try { return JSON.parse(localStorage.getItem(KCOM) || '[]'); } catch (e) { return []; } };
+  const slots = () => [...document.querySelectorAll('.slot')].filter(s => s.offsetParent && !s.closest('#battle-window') && s.querySelector('canvas'));
+  const huellaSlot = s => { try { const cv = s.querySelector('canvas'), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let h = 2166136261, n = 0; for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 128) continue; n++; h = Math.imul(h ^ ((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]), 16777619) >>> 0; } return n > 20 ? h.toString(36) : null; } catch (e) { return null; } };
+  const cuenta = s => +((s.querySelector('.count') || {}).textContent || 1) || 1;
+  function usaSlot(x) {
     const r = x.getBoundingClientRect(), o = { bubbles: true, cancelable: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, button: 2, view: window };
-    x.dispatchEvent(new PointerEvent('pointerdown', { ...o, buttons: 2, pointerId: 1, pointerType: 'mouse', isPrimary: true })); x.dispatchEvent(new MouseEvent('mousedown', { ...o, buttons: 2 }));
-    setTimeout(() => { x.dispatchEvent(new PointerEvent('pointerup', { ...o, buttons: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true })); x.dispatchEvent(new MouseEvent('mouseup', { ...o, buttons: 0 })); x.dispatchEvent(new MouseEvent('contextmenu', { ...o, buttons: 0 })); }, 50);
-    S.n.come = (S.n.come || 0) + 1; return true;
+    const el = x.querySelector('canvas') || x;
+    el.dispatchEvent(new PointerEvent('pointerdown', { ...o, buttons: 2, pointerId: 1, pointerType: 'mouse', isPrimary: true })); el.dispatchEvent(new MouseEvent('mousedown', { ...o, buttons: 2 }));
+    setTimeout(() => { el.dispatchEvent(new PointerEvent('pointerup', { ...o, buttons: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true })); el.dispatchEvent(new MouseEvent('mouseup', { ...o, buttons: 0 })); el.dispatchEvent(new MouseEvent('contextmenu', { ...o, buttons: 0 })); }, 50);
+    S.n.come = (S.n.come || 0) + 1;
+  }
+  let antes = null;
+  function come() {
+    const sabidas = comidas(), ss = slots();
+    const x = ss.find(s => sabidas.includes(huellaSlot(s)));
+    if (x) { usaSlot(x); S.ult = 'como (comida conocida)'; return true; }
+    S.ult = 'no reconozco comida: espero al exevo pan para aprenderla'; return false;
+  }
+  function antesDelPan() { antes = new Map(slots().map(s => [s, { h: huellaSlot(s), c: cuenta(s) }])); }
+  function despuesDelPan() {
+    if (!antes) return; const ss = slots();
+    const nuevo = ss.find(s => { const a = antes.get(s); const h = huellaSlot(s); return h && (!a || a.h !== h || cuenta(s) > a.c); });
+    antes = null; if (!nuevo) { S.ult = 'exevo pan: no veo qué casilla cambió'; return; }
+    const h = huellaSlot(nuevo), L = comidas(); if (h && !L.includes(h)) { L.push(h); localStorage.setItem(KCOM, JSON.stringify(L.slice(-30))); }
+    S.comidaVista = ['aprendida ' + L.length]; usaSlot(nuevo); S.ult = 'APRENDIDA la comida y me la como';
   }
   let diag = null;
   function diagnostico() {
-    if (!diag) { diag = document.createElement('div'); diag.style.cssText = 'position:fixed;left:4px;bottom:4px;z-index:2147483646;max-width:620px;font:11px monospace;background:#000c;color:#ff0;padding:4px;white-space:pre-wrap;pointer-events:none'; document.body.appendChild(diag); }
+    if (!diag) { diag = document.createElement('div'); diag.style.cssText = 'position:fixed;left:4px;bottom:4px;z-index:2147483646;max-width:420px;font:10px monospace;background:#000a;color:#ff0;padding:4px;white-space:pre-wrap;pointer-events:none'; document.body.appendChild(diag); }
     const tit = [...document.querySelectorAll('div,span')].find(e => !e.children.length && /^main backpack$/i.test(e.textContent.trim()));
     let caja = tit; for (let i = 0; i < 4 && caja; i++) caja = caja.parentElement;
     const items = caja ? [...caja.querySelectorAll('*')].filter(e => e.offsetParent && (e.tagName === 'IMG' || e.tagName === 'CANVAS' || /item|slot|sprite/i.test(e.className || ''))).slice(0, 4) : [];
-    diag.textContent = 'COMIDA v' + VER + ' · food=' + (S.food == null ? '?' : S.food.toFixed(1)) + ' · veo=' + JSON.stringify(S.comidaVista || []) + '\n' + (items.length ? items.map(e => e.outerHTML.slice(0, 150)).join('\n') : 'no encuentro la Main Backpack');
+    diag.textContent = 'COMIDA v' + VER + ' · food=' + (S.food == null ? '?' : S.food.toFixed(1)) + ' min · comidas aprendidas=' + comidas().length + ' · comidas hechas=' + (S.n.come || 0) + ' · ' + (S.ult || '');
   }
   function alimenta() {
     try { if (cd('diag', 3000, Date.now())) diagnostico(); } catch (e) {}
     const f = comida(); S.food = f; if (f === null || f >= 15) return;
     const t = Date.now(), m = bar('mana-bar');
-    if (m && m.v >= 30 && cd('pan', 6000, t)) { press('H'); S.ult = 'exevo pan (food ' + f.toFixed(1) + ' min)'; }
-    if (cd('come', 2500, t)) come();
+    if (cd('come', 2500, t) && come()) return;
+    if (m && m.v >= 30 && cd('pan', 6000, t)) { antesDelPan(); press('H'); S.ult = 'exevo pan (food ' + f.toFixed(1) + ' min)'; setTimeout(() => { try { despuesDelPan(); } catch (e) {} }, 1500); }
   }
   function sio() {
     const m = bar('mana-bar'); if (!m || m.v < SIO_MANA) return;
