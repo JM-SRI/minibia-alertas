@@ -10,8 +10,10 @@
 //   (con escudo, el golpe va al maná; si baja la vida es que no lo tiene). F2 exura gran a sí mismo con vida ≤ 60%. Orden: escudo → su vida → sio a los knights.
 // v2.3.0 (19-12-2026, CEO): BEST MAGE maná: maná < 800 → F11 se pone el ring of healing; maná lleno (≥ 97%) → Num0 se lo quita (no gastarlo).
 //   maná < 600 → F10 mana fluid (1 por segundo).
+// v2.4.0 (19-12-2026, CEO «utamo vita solamente cuando estemos en caza»): escudo, ring y mana fluid de Best Mage SOLO EN CAZA
+//   = botón de seguir en A DISTANCIA o botón HMM DRAGONS en ON. Fuera de caza solo cura (exura gran y sio).
 (() => {
-  const VER = '2.3.0';
+  const VER = '2.4.0';
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   const BASE = {
@@ -46,6 +48,8 @@
   function mago() {
     const h = bar('health-bar'), m = bar('mana-bar'); if (!h || h.v <= 0 || !m) return;
     const t = Date.now(), baja = hpAnt !== null && h.v < hpAnt; hpAnt = h.v;
+    const caza = localStorage.getItem('__jmSeguir2On') === '2' || localStorage.getItem('__jmHmmDragon') === '1';
+    if (!caza) { S.last.escudo = 0; if (h.v * 100 / h.max <= 60 && m.v >= 40 && cd('yo', 1000, t)) { press('F2'); return; } return sio(); }
     if (m.v >= 50 && ((baja && cd('escudoYa', 2000, t)) || cd('escudo', 180000, t))) { press('F3'); S.last.escudo = t; S.n.escudo = (S.n.escudo || 0) + 1; S.ult = 'utamo vita' + (baja ? ' (le bajó la vida)' : ''); return; }
     if (m.v < 600 && cd('obj', 1000, t)) { press('F10'); S.n.mf = (S.n.mf || 0) + 1; S.ult = 'mana fluid (' + m.v + ')'; }
     if (!S.anillo && m.v < 800 && cd('anillo', 3000, t)) { press('F11'); S.anillo = true; S.ult = 'ring of healing PUESTO (' + m.v + ')'; }
