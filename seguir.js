@@ -1,4 +1,6 @@
-// Minibia SEGUIR JM — v3.1.0 (19-12-2026, CEO: «el Rascaditas me ha matado los Demon Skeleton, no ataca solo lo que pone Dragon»):
+// Minibia SEGUIR JM — v3.2.0 (19-12-2026, CEO: «Lady va súper lagueada»): en TRÍO, en Lady se APAGA del todo la caza de larvas
+//   (Worker, mapa de calor, rastro de 8.000 pasos: lo que la ahogaba el 18-dic). De noche, sin Best Mage, no se toca.
+// v3.1.0 (19-12-2026, CEO: «el Rascaditas me ha matado los Demon Skeleton, no ataca solo lo que pone Dragon»):
 //   el bot de CAZA de Don marcaba en Battle con CLIC (no con F1). En TRÍO se bloquea también todo clic de un bot sobre una fila de Battle
 //   que NO sea un dragon. Tus clics (de verdad) pasan siempre.
 // v3.0.0 (19-12-2026, CEO: «estás apretando el F1 todo el rato… ataca solo lo que se llame Dragon y el F1 déjalo para siempre»).
@@ -44,7 +46,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '3.1.0';
+  const VER = '3.2.0';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', SEGUIDORES = { 'Don Rascaditas': { pega: true }, 'Best Mage': { pega: false, modos: true } }, KEY = '__jmSeguir2On';
   let YO = 'Don Rascaditas';
@@ -269,10 +271,20 @@
   };
   for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'contextmenu']) window.addEventListener(t, tapaClic, true);
 
+  function libera() {   // Lady en dragones: fuera la caza de larvas entera
+    const lf = window.__LF; if (!lf) return;
+    try { if (lf.setPaused) lf.setPaused(true); } catch (e) {}
+    try { if (lf.worker && lf.worker.terminate) lf.worker.terminate(); } catch (e) {}
+    try { if (lf.stop) lf.stop(); } catch (e) {}
+    try { Object.defineProperty(lf, 'worker', { configurable: true, get() { return {}; }, set(w) { try { w.terminate(); } catch (e) {} } }); } catch (e) {}
+    try { if (lf.walk) lf.walk.on = false; } catch (e) {}
+    document.querySelectorAll('canvas').forEach(c => { if (c.style.position === 'fixed' && c.style.pointerEvents === 'none' && c.width === 160) c.remove(); });
+    window.__LF = null; S.L('modo dragón: caza de larvas apagada del todo');
+  }
   let ocupado = false;
   function tick() {
     if (ocupado) return; ocupado = true;
-    try { const yo = charName(); if (SEGUIDORES[yo]) YO = yo; if (yo === LIDER || SEGUIDORES[yo]) noSummons(yo); if (S.on && SEGUIDORES[yo]) seguir(); if (yo === 'Best Mage' && hmmOn()) hmmDragons(); if (cd('pintaH', 1000)) { pintaH(); pintaV(); } if (yo === LIDER) { if (recOn() && cd('grabar', 200)) grabar(); if (cd('vuelca', 3000)) vuelca(); if (cd('pintaR', 1000)) pintaR(); } if (cd('pinta', 1000)) pinta(); }
+    try { const yo = charName(); if (SEGUIDORES[yo]) YO = yo; if (yo === LIDER || SEGUIDORES[yo]) noSummons(yo); if (yo === LIDER && window.__LF && cd('libera', 3000) && trio()) libera(); if (S.on && SEGUIDORES[yo]) seguir(); if (yo === 'Best Mage' && hmmOn()) hmmDragons(); if (cd('pintaH', 1000)) { pintaH(); pintaV(); } if (yo === LIDER) { if (recOn() && cd('grabar', 200)) grabar(); if (cd('vuelca', 3000)) vuelca(); if (cd('pintaR', 1000)) pintaR(); } if (cd('pinta', 1000)) pinta(); }
     catch (e) { S.err = String(e); } finally { ocupado = false; }
   }
   const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),200)'], { type: 'text/javascript' })));
