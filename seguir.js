@@ -1,4 +1,7 @@
-// Minibia SEGUIR JM — v3.0.0 (19-12-2026, CEO: «estás apretando el F1 todo el rato… ataca solo lo que se llame Dragon y el F1 déjalo para siempre»).
+// Minibia SEGUIR JM — v3.1.0 (19-12-2026, CEO: «el Rascaditas me ha matado los Demon Skeleton, no ataca solo lo que pone Dragon»):
+//   el bot de CAZA de Don marcaba en Battle con CLIC (no con F1). En TRÍO se bloquea también todo clic de un bot sobre una fila de Battle
+//   que NO sea un dragon. Tus clics (de verdad) pasan siempre.
+// v3.0.0 (19-12-2026, CEO: «estás apretando el F1 todo el rato… ataca solo lo que se llame Dragon y el F1 déjalo para siempre»).
 //   (1) En TRÍO (Best Mage a la vista o soy Best Mage) se BLOQUEA todo F1 que pulse un bot (cualquiera: larvas, seguir…). El F1 que pulses tú pasa.
 //   (2) Don ya no usa F1: marca directamente en Battle el dragon más herido.
 // v2.9.2 (19-12-2026, CEO: «ninguno de los tres ataque a los Demon Skeleton»): en LOS TRES, si el objetivo marcado
@@ -41,7 +44,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '3.0.0';
+  const VER = '3.1.0';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', SEGUIDORES = { 'Don Rascaditas': { pega: true }, 'Best Mage': { pega: false, modos: true } }, KEY = '__jmSeguir2On';
   let YO = 'Don Rascaditas';
@@ -260,6 +263,11 @@
   const trio = () => charName() === 'Best Mage' || battle().some(w => /\bBest Mage\b/.test(w.textContent));
   const tapaF1 = ev => { if (ev.isTrusted) return; if ((ev.key === 'F1' || ev.code === 'F1' || ev.keyCode === 112) && trio()) { ev.stopImmediatePropagation(); ev.preventDefault(); if (cd('logF1', 5000)) S.L('F1 de un bot bloqueado (trío)'); } };
   window.addEventListener('keydown', tapaF1, true); window.addEventListener('keyup', tapaF1, true);
+  const tapaClic = ev => {
+    if (ev.isTrusted) return; const w = ev.target && ev.target.closest && ev.target.closest('#battle-window .battle-window-target-wrapper'); if (!w) return;
+    if (!/dragon/i.test(nm(w)) && trio()) { ev.stopImmediatePropagation(); ev.preventDefault(); if (cd('logClic', 5000)) S.L('clic de un bot a «' + nm(w) + '» bloqueado (solo dragons)'); }
+  };
+  for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'contextmenu']) window.addEventListener(t, tapaClic, true);
 
   let ocupado = false;
   function tick() {
@@ -269,6 +277,6 @@
   }
   const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),200)'], { type: 'text/javascript' })));
   w.onmessage = tick;
-  S.stop = () => { window.removeEventListener('keydown', tapaF1, true); window.removeEventListener('keyup', tapaF1, true); w.terminate(); bt.remove(); hb2.remove(); rb.remove(); vb.remove(); document.removeEventListener('mousedown', onDown, true); document.removeEventListener('keydown', onKey, true); vuelca(); };
+  S.stop = () => { for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'contextmenu']) window.removeEventListener(t, tapaClic, true); window.removeEventListener('keydown', tapaF1, true); window.removeEventListener('keyup', tapaF1, true); w.terminate(); bt.remove(); hb2.remove(); rb.remove(); vb.remove(); document.removeEventListener('mousedown', onDown, true); document.removeEventListener('keydown', onKey, true); vuelca(); };
   S.L('v' + VER + ' activa'); console.log('[Minibia Seguir JM] v' + VER + ' activa (solo Don)');
 })();
