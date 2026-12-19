@@ -57,8 +57,10 @@
 // v3.6.0 (19-12-2026, CEO: «se juntaron 3 dragons y murieron los knights»): con ≥ 2 dragons vivos:
 //   KNIGHTS → FULL DEFENSE (botón del escudo: lo busca por title/aria/clase «defen»); al volver a 1 dragon durante 5 s → balanced.
 //   UH (F9) ya con vida ≤ 550 (antes 400). BEST MAGE → mass healing en cuanto un knight baje del 90% (antes 85).
+// v3.6.1 (19-12-2026, CEO): con 1 dragon → FULL ATTACK (no balanced). La UH manda: los knights solo tiran HMM (F8) con vida > 700,
+//   así la runa nunca les quita el turno a la UH.
 (() => {
-  const VER = '3.6.0';
+  const VER = '3.6.1';
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   const BASE = {
@@ -184,7 +186,7 @@
     e.dispatchEvent(new PointerEvent('pointerup', { ...o, buttons: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true })); e.dispatchEvent(new MouseEvent('mouseup', { ...o, buttons: 0 })); e.dispatchEvent(new MouseEvent('click', { ...o, buttons: 0 })); }
   function defensa(n, t) {
     if (n >= 2) { S.calma = 0; if (S.modo !== 'def' && cd('modo', 3000, t)) { const b = botonModo(/defen/i); if (b) { clic(b); S.modo = 'def'; S.n.def = (S.n.def || 0) + 1; S.ult = 'FULL DEFENSE (' + n + ' dragons)'; } else S.ult = 'no encuentro el botón de full defense'; } }
-    else if (S.modo === 'def') { if (!S.calma) S.calma = t; if (t - S.calma > 5000 && cd('modo', 3000, t)) { const b = botonModo(/balanc/i); if (b) clic(b); S.modo = 'bal'; S.ult = 'vuelvo a balanced'; } }
+    else if (n === 1 && S.modo !== 'atk') { if (S.modo === 'def') { if (!S.calma) S.calma = t; if (t - S.calma < 5000) return; } if (cd('modo', 3000, t)) { const b = botonModo(/offen|full.?attack|ataque/i); if (b) { clic(b); S.modo = 'atk'; S.ult = 'FULL ATTACK (1 dragon)'; } else S.ult = 'no encuentro el botón de full attack'; } }
   }
   function tick() {
     try {
@@ -201,7 +203,7 @@
       // el exura va aparte (hechizo): sin parar mientras falte vida
       if (c.exura && m && h.v < Math.min(900, h.max - 30) && (!FLE.size || h.v < 700) && m.v >= c.exura.mana && cd('exura', 1000, t)) { press(c.exura.key); S.n.exura++; }
       // varios dragons: HMM (F8) al dragon marcado hasta que quede uno
-      if (h.v > 400) {
+      if (h.v > 700) {
         const rows = [...document.querySelectorAll('#battle-window .battle-window-target-wrapper')].filter(w => w.offsetParent && /dragon/i.test(w.textContent));
         const vivos = rows.filter(w => { const b = w.querySelector('.battle-window-target-stats-bar.health'); return !b || parseFloat(b.style.width) > 0; });
         const marcado = vivos.find(w => /red/i.test(w.style.border || ''));
