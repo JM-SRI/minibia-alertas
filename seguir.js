@@ -1,4 +1,5 @@
-// Minibia SEGUIR JM — v3.3.0 (19-12-2026, CEO: «grábalo con Lady, vas a aprender cómo lo hacemos»): en TRÍO, Lady GRABA SOLA el viaje
+// Minibia SEGUIR JM — v3.3.1 (19-12-2026): en BEST MAGE el F1 NO se bloquea (ahí F1 = adori gran, hacer HMM, no atacar).
+// v3.3.0 (19-12-2026, CEO: «grábalo con Lady, vas a aprender cómo lo hacemos»): en TRÍO, Lady GRABA SOLA el viaje
 //   (no hace falta el botón). Muestra cada 300 ms. Además apunta cada dragon que aparece/muere y cuándo Lady espera.
 // v3.2.0 (19-12-2026, CEO: «Lady va súper lagueada»): en TRÍO, en Lady se APAGA del todo la caza de larvas
 //   (Worker, mapa de calor, rastro de 8.000 pasos: lo que la ahogaba el 18-dic). De noche, sin Best Mage, no se toca.
@@ -48,7 +49,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '3.3.0';
+  const VER = '3.3.1';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', SEGUIDORES = { 'Don Rascaditas': { pega: true }, 'Best Mage': { pega: false, modos: true } }, KEY = '__jmSeguir2On';
   let YO = 'Don Rascaditas';
@@ -265,7 +266,7 @@
 
   // ---- bloqueo del F1 de los bots en trío
   const trio = () => charName() === 'Best Mage' || battle().some(w => /\bBest Mage\b/.test(w.textContent));
-  const tapaF1 = ev => { if (ev.isTrusted) return; if ((ev.key === 'F1' || ev.code === 'F1' || ev.keyCode === 112) && trio()) { ev.stopImmediatePropagation(); ev.preventDefault(); if (cd('logF1', 5000)) S.L('F1 de un bot bloqueado (trío)'); } };
+  const tapaF1 = ev => { if (ev.isTrusted || charName() === 'Best Mage') return; if ((ev.key === 'F1' || ev.code === 'F1' || ev.keyCode === 112) && trio()) { ev.stopImmediatePropagation(); ev.preventDefault(); if (cd('logF1', 5000)) S.L('F1 de un bot bloqueado (trío)'); } };
   window.addEventListener('keydown', tapaF1, true); window.addEventListener('keyup', tapaF1, true);
   const tapaClic = ev => {
     if (ev.isTrusted) return; const w = ev.target && ev.target.closest && ev.target.closest('#battle-window .battle-window-target-wrapper'); if (!w) return;
