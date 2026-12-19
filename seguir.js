@@ -1,4 +1,6 @@
-// Minibia SEGUIR JM — v2.9.0 (19-12-2026, CEO: «Rascaditas sigue persiguiendo»): Don SOLO pega a bichos que se llamen «Dragon». Por el camino no ataca nada.
+// Minibia SEGUIR JM — v2.9.1 (19-12-2026, CEO: «Best Mage está atacando sus propios demon skeleton»): con HMM DRAGONS en ON, si Best Mage
+//   tiene marcado algo que NO es un dragon (sus summons, lo que sea), lo desmarca con ESC al momento. Solo ataca dragones.
+// v2.9.0 (19-12-2026, CEO: «Rascaditas sigue persiguiendo»): Don SOLO pega a bichos que se llamen «Dragon». Por el camino no ataca nada.
 // v2.8.0 (19-12-2026, CEO: «si ves una escalera donde acaba de desaparecer Lady, que la suban»).
 //   Al perderla prueba las 4 direcciones CON FLECHA (primero por donde iba Lady, luego izquierda, derecha y atrás), 1,5 s cada una.
 //   Si el paso le movió (el minimapa cambió) y Lady sigue sin aparecer, VUELVE con la flecha contraria antes de probar la siguiente.
@@ -34,7 +36,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '2.9.0';
+  const VER = '2.9.1';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', SEGUIDORES = { 'Don Rascaditas': { pega: true }, 'Best Mage': { pega: false, modos: true } }, KEY = '__jmSeguir2On';
   let YO = 'Don Rascaditas';
@@ -175,6 +177,8 @@
   document.body.appendChild(hb2);
   const pressMul = () => { const o = { key: '*', code: 'NumpadMultiply', keyCode: 106, which: 106, location: 3, bubbles: true, cancelable: true, view: window }; document.body.dispatchEvent(new KeyboardEvent('keydown', o)); setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keyup', o)), 40); };
   function hmmDragons() {
+    const malo = battle().find(w => /red/i.test(w.style.border || '') && !/dragon/i.test(nm(w)));
+    if (malo && cd('esc', 1200)) { const o = { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true, view: window }; document.body.dispatchEvent(new KeyboardEvent('keydown', o)); setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keyup', o)), 40); S.L('desmarco ' + nm(malo) + ' (no es dragon)'); return; }
     const ds = battle().filter(w => !esJugador(w) && /dragon/i.test(nm(w)) && pcOf(w) > 0); if (!ds.length) return;
     const tg = ds.find(w => /red/i.test(w.style.border || ''));
     const obj = ds.slice().sort((a, b) => pcOf(a) - pcOf(b))[0];
