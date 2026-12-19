@@ -8,8 +8,10 @@
 //   BEST MAGE: F7 exura sio a Lady / F8 exura sio a Don cuando ese knight baja del 50% (vida leída en Battle), al más bajo primero, 1 por segundo, si tiene ≥ 70 de maná.
 // v2.2.0 (19-12-2026, CEO): BEST MAGE va SIEMPRE con utamo vita (F3): lo relanza cada 3 min y AL MOMENTO si le baja la vida
 //   (con escudo, el golpe va al maná; si baja la vida es que no lo tiene). F2 exura gran a sí mismo con vida ≤ 60%. Orden: escudo → su vida → sio a los knights.
+// v2.3.0 (19-12-2026, CEO): BEST MAGE maná: maná < 800 → F11 se pone el ring of healing; maná lleno (≥ 97%) → Num0 se lo quita (no gastarlo).
+//   maná < 600 → F10 mana fluid (1 por segundo).
 (() => {
-  const VER = '2.2.0';
+  const VER = '2.3.0';
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   const BASE = {
@@ -21,7 +23,8 @@
 
   const KC = { F1: 112, F2: 113, F3: 114, F4: 115, F5: 116, F6: 117, F7: 118, F8: 119, F9: 120, F10: 121, F11: 122, F12: 123 };
   const press = k => {
-    const o = { key: k, code: k, keyCode: KC[k], which: KC[k], bubbles: true, cancelable: true, view: window };
+    const o = k === 'Numpad0' ? { key: '0', code: 'Numpad0', keyCode: 96, which: 96, location: 3, bubbles: true, cancelable: true, view: window }
+      : { key: k, code: k, keyCode: KC[k], which: KC[k], bubbles: true, cancelable: true, view: window };
     document.body.dispatchEvent(new KeyboardEvent('keydown', o));
     setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keyup', o)), 40);
   };
@@ -44,6 +47,9 @@
     const h = bar('health-bar'), m = bar('mana-bar'); if (!h || h.v <= 0 || !m) return;
     const t = Date.now(), baja = hpAnt !== null && h.v < hpAnt; hpAnt = h.v;
     if (m.v >= 50 && ((baja && cd('escudoYa', 2000, t)) || cd('escudo', 180000, t))) { press('F3'); S.last.escudo = t; S.n.escudo = (S.n.escudo || 0) + 1; S.ult = 'utamo vita' + (baja ? ' (le bajó la vida)' : ''); return; }
+    if (m.v < 600 && cd('obj', 1000, t)) { press('F10'); S.n.mf = (S.n.mf || 0) + 1; S.ult = 'mana fluid (' + m.v + ')'; }
+    if (!S.anillo && m.v < 800 && cd('anillo', 3000, t)) { press('F11'); S.anillo = true; S.ult = 'ring of healing PUESTO (' + m.v + ')'; }
+    else if (S.anillo && m.v >= m.max * 0.97 && cd('anillo', 3000, t)) { press('Numpad0'); S.anillo = false; S.ult = 'ring of healing QUITADO (maná lleno)'; }
     if (h.v * 100 / h.max <= 60 && m.v >= 40 && cd('yo', 1000, t)) { press('F2'); S.n.gran = (S.n.gran || 0) + 1; return; }
     sio();
   }
