@@ -44,8 +44,9 @@
 //   (Don, con 875 de máximo: en cuanto le falten 30). UH (F9) encima de sí mismo con vida ≤ 400.
 // v3.3.1 (19-12-2026, CEO: «sigues poniéndote el ring»): el 0 se pulsaba A CIEGAS (al cargar y 3 veces seguidas): si el 0 alterna
 //   (pone/quita), acababa PUESTO. Ahora: el 0 UNA sola vez y solo si el anillo lo puso el bot (F11). Nada de pulsar al cargar ni de repetir.
+// v3.3.2 (19-12-2026, CEO: «si Best Mage tiene menos de 300, exura gran para él»): F2 con vida < 300 (o ≤ 60%), ANTES del escudo y del sio.
 (() => {
-  const VER = '3.3.1';
+  const VER = '3.3.2';
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   const BASE = {
@@ -83,14 +84,15 @@
     const t = Date.now(), baja = hpAnt !== null && h.v < hpAnt; hpAnt = h.v;
     const caza = localStorage.getItem('__jmSeguir2On') === '2' || localStorage.getItem('__jmHmmDragon') === '1';
     const runa = () => { const mm = bar('mana-bar'); if (mm && mm.v >= 1200 && !S.alguienMal && cd('runa', 2000, Date.now())) { press('F1'); S.n.runas = (S.n.runas || 0) + 1; } };
-    if (!caza) { S.last.escudo = 0; if (h.v * 100 / h.max <= 60 && m.v >= 40 && cd('yo', 1000, t)) { press('F2'); return; } sio(); return runa(); }
+    if (!caza) { S.last.escudo = 0; if ((h.v < 300 || h.v * 100 / h.max <= 60) && m.v >= 40 && cd('yo', 1000, t)) { press('F2'); return; } sio(); return runa(); }
+    if ((h.v < 300 || h.v * 100 / h.max <= 60) && m.v >= 40 && cd('yo', 1000, t)) { press('F2'); S.n.gran = (S.n.gran || 0) + 1; return; }
     if (m.v >= 50 && ((baja && cd('escudoYa', 2000, t)) || cd('escudo', 180000, t))) { press('F3'); S.last.escudo = t; S.n.escudo = (S.n.escudo || 0) + 1; S.ult = 'utamo vita' + (baja ? ' (le bajó la vida)' : ''); return; }
     if (m.v < 600 && cd('obj', 1000, t)) { press('F10'); S.n.mf = (S.n.mf || 0) + 1; S.ult = 'mana fluid (' + m.v + ')'; }
     if (m.v >= 800) S.bajo = 0; else if (!S.bajo) S.bajo = t;
     S.anillo = localStorage.__jmAnillo === '1';
     if (!S.anillo && S.bajo && t - S.bajo > 4000 && t - (S.quitado || 0) > 120000 && cd('anillo', 3000, t)) { press('F11'); S.anillo = true; localStorage.__jmAnillo = '1'; localStorage.__jmAnilloQ = '0'; S.ult = 'ring of healing PUESTO (' + m.v + ')'; }
     else if (S.anillo && m.v >= 1000 && cd('anillo', 4000, t)) { press('Numpad0'); S.quitado = t; localStorage.__jmAnillo = '0'; S.anillo = false; S.ult = 'ring of healing QUITADO (maná ≥ 1000)'; }
-    if (h.v * 100 / h.max <= 60 && m.v >= 40 && cd('yo', 1000, t)) { press('F2'); S.n.gran = (S.n.gran || 0) + 1; return; }
+    if ((h.v < 300 || h.v * 100 / h.max <= 60) && m.v >= 40 && cd('yo', 1000, t)) { press('F2'); S.n.gran = (S.n.gran || 0) + 1; return; }
     sio(); runa();
   }
   const COMIDA = /\b(ham|meat|fish|bread|cheese|apple|banana|carrot|cookie|egg|grape|melon|pumpkin|roll|salmon|mushroom|orange|cherry|blueberr|strawberr|corncob|coconut|mango|tomato|cucumber|dragon ham)\b/i;
