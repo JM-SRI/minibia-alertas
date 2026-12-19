@@ -1,4 +1,7 @@
-// Minibia SEGUIR JM — v2.3.0 (19-12-2026, CEO: «yo manejo a Lady y que le sigan el resto; en Cave Dragon Best Mage a distancia»).
+// Minibia SEGUIR JM — v2.4.0 (19-12-2026, CEO: «ponme el botón de HMM, solo a lo que se llame Dragon»).
+//   BEST MAGE: 2º botón «🔮 HMM DRAGONS» (empieza OFF). ON: si en Battle hay un bicho cuyo nombre lleva «Dragon» (Dragon, Cave Dragon, Dragon Lord…),
+//   lo marca (el más herido = el que pega Lady) y tira la HMM con Num* cada 2 s. A cualquier otro bicho NO le hace nada.
+// v2.3.0 (19-12-2026, CEO: «yo manejo a Lady y que le sigan el resto; en Cave Dragon Best Mage a distancia»).
 //   Ahora también BEST MAGE. Su botón tiene 3 posiciones: OFF → JUNTO (encima de Lady, para viajar) → DISTANCIA (2-3 casillas detrás, para cazar).
 //   Best Mage NO pulsa ninguna tecla de ataque (su F8 es «exura sio Don»): solo anda y sube escaleras. Don sigue igual (encima, pega, HMM F8).
 // v2.2.0 (19-12-2026, CEO: «tienes que aprender qué tipo de subida hay: flechas, clic derecho o agujerito marrón con cuerda; bajar es solo ponerte encima»).
@@ -17,7 +20,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '2.3.0';
+  const VER = '2.4.0';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', SEGUIDORES = { 'Don Rascaditas': { pega: true }, 'Best Mage': { pega: false, modos: true } }, KEY = '__jmSeguir2On';
   let YO = 'Don Rascaditas';
@@ -140,14 +143,31 @@
   bt.onclick = () => { const cic = SEGUIDORES[charName()] && SEGUIDORES[charName()].modos; const v = localStorage.getItem(KEY) || '0'; const nv = cic ? (v === '0' ? '1' : v === '1' ? '2' : '0') : (v === '0' ? '1' : '0'); localStorage.setItem(KEY, nv); S.on = nv !== '0'; busca = null; visto = null; S.L('modo ' + modo()); pinta(); };
   document.body.appendChild(bt);
 
+  // ---- HMM a dragones (solo Best Mage, con su botón)
+  const KHMM = '__jmHmmDragon';
+  const hb2 = document.createElement('div');
+  hb2.style.cssText = 'position:fixed;right:8px;bottom:40px;z-index:2147483000;font:bold 12px system-ui,sans-serif;padding:4px 10px;border-radius:6px;cursor:pointer;user-select:none;color:#fff;display:none';
+  const hmmOn = () => localStorage.getItem(KHMM) === '1';
+  const pintaH = () => { hb2.style.display = charName() === 'Best Mage' ? '' : 'none'; hb2.textContent = '🔮 HMM DRAGONS ' + (hmmOn() ? 'ON' : 'OFF') + (S.n.hmmd ? ' · ' + S.n.hmmd : ''); hb2.style.background = hmmOn() ? '#6b2fb3' : '#555'; };
+  hb2.onclick = () => { localStorage.setItem(KHMM, hmmOn() ? '0' : '1'); S.L('HMM dragons ' + (hmmOn() ? 'ON' : 'OFF')); pintaH(); };
+  document.body.appendChild(hb2);
+  const pressMul = () => { const o = { key: '*', code: 'NumpadMultiply', keyCode: 106, which: 106, location: 3, bubbles: true, cancelable: true, view: window }; document.body.dispatchEvent(new KeyboardEvent('keydown', o)); setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keyup', o)), 40); };
+  function hmmDragons() {
+    const ds = battle().filter(w => !esJugador(w) && /dragon/i.test(nm(w)) && pcOf(w) > 0); if (!ds.length) return;
+    const tg = ds.find(w => /red/i.test(w.style.border || ''));
+    const obj = ds.slice().sort((a, b) => pcOf(a) - pcOf(b))[0];
+    if (!tg || (obj !== tg && pcOf(obj) <= pcOf(tg) - 10)) { if (cd('marca', 1500)) { const r = obj.getBoundingClientRect(); clickAt(obj, r.x + r.width / 2, r.y + r.height / 2); S.L('marco ' + nm(obj) + ' al ' + pcOf(obj) + '%'); } return; }
+    if (cd('hmmd', 2000)) { pressMul(); S.n.hmmd = (S.n.hmmd || 0) + 1; }
+  }
+
   let ocupado = false;
   function tick() {
     if (ocupado) return; ocupado = true;
-    try { const yo = charName(); if (SEGUIDORES[yo]) YO = yo; if (S.on && SEGUIDORES[yo]) seguir(); if (cd('pinta', 1000)) pinta(); }
+    try { const yo = charName(); if (SEGUIDORES[yo]) YO = yo; if (S.on && SEGUIDORES[yo]) seguir(); if (yo === 'Best Mage' && hmmOn()) hmmDragons(); if (cd('pintaH', 1000)) pintaH(); if (cd('pinta', 1000)) pinta(); }
     catch (e) { S.err = String(e); } finally { ocupado = false; }
   }
   const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),200)'], { type: 'text/javascript' })));
   w.onmessage = tick;
-  S.stop = () => { w.terminate(); bt.remove(); };
+  S.stop = () => { w.terminate(); bt.remove(); hb2.remove(); };
   S.L('v' + VER + ' activa'); console.log('[Minibia Seguir JM] v' + VER + ' activa (solo Don)');
 })();
