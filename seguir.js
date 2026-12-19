@@ -1,4 +1,6 @@
-// Minibia SEGUIR JM — v2.9.1 (19-12-2026, CEO: «Best Mage está atacando sus propios demon skeleton»): con HMM DRAGONS en ON, si Best Mage
+// Minibia SEGUIR JM — v2.9.2 (19-12-2026, CEO: «ninguno de los tres ataque a los Demon Skeleton»): en LOS TRES, si el objetivo marcado
+//   es un Demon Skeleton (los summons de Best Mage) → ESC. En Don y Best Mage, además, cualquier cosa que no sea dragon → ESC.
+// v2.9.1 (19-12-2026, CEO: «Best Mage está atacando sus propios demon skeleton»): con HMM DRAGONS en ON, si Best Mage
 //   tiene marcado algo que NO es un dragon (sus summons, lo que sea), lo desmarca con ESC al momento. Solo ataca dragones.
 // v2.9.0 (19-12-2026, CEO: «Rascaditas sigue persiguiendo»): Don SOLO pega a bichos que se llamen «Dragon». Por el camino no ataca nada.
 // v2.8.0 (19-12-2026, CEO: «si ves una escalera donde acaba de desaparecer Lady, que la suban»).
@@ -36,7 +38,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '2.9.1';
+  const VER = '2.9.2';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', SEGUIDORES = { 'Don Rascaditas': { pega: true }, 'Best Mage': { pega: false, modos: true } }, KEY = '__jmSeguir2On';
   let YO = 'Don Rascaditas';
@@ -246,10 +248,16 @@
     }
   }
 
+  function noSummons(yo) {
+    const tg = battle().find(w => /red/i.test(w.style.border || '')); if (!tg) return;
+    const n = nm(tg), mal = /demon skeleton/i.test(n) || (yo !== LIDER && !esJugador(tg) && !/dragon/i.test(n));
+    if (mal && cd('escT', 1200)) { const o = { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true, view: window }; document.body.dispatchEvent(new KeyboardEvent('keydown', o)); setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keyup', o)), 40); S.L('ESC: no ataco a ' + n); }
+  }
+
   let ocupado = false;
   function tick() {
     if (ocupado) return; ocupado = true;
-    try { const yo = charName(); if (SEGUIDORES[yo]) YO = yo; if (S.on && SEGUIDORES[yo]) seguir(); if (yo === 'Best Mage' && hmmOn()) hmmDragons(); if (cd('pintaH', 1000)) { pintaH(); pintaV(); } if (yo === LIDER) { if (recOn() && cd('grabar', 200)) grabar(); if (cd('vuelca', 3000)) vuelca(); if (cd('pintaR', 1000)) pintaR(); } if (cd('pinta', 1000)) pinta(); }
+    try { const yo = charName(); if (SEGUIDORES[yo]) YO = yo; if (yo === LIDER || SEGUIDORES[yo]) noSummons(yo); if (S.on && SEGUIDORES[yo]) seguir(); if (yo === 'Best Mage' && hmmOn()) hmmDragons(); if (cd('pintaH', 1000)) { pintaH(); pintaV(); } if (yo === LIDER) { if (recOn() && cd('grabar', 200)) grabar(); if (cd('vuelca', 3000)) vuelca(); if (cd('pintaR', 1000)) pintaR(); } if (cd('pinta', 1000)) pinta(); }
     catch (e) { S.err = String(e); } finally { ocupado = false; }
   }
   const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),200)'], { type: 'text/javascript' })));
