@@ -22,8 +22,10 @@
 // v2.9.0 (19-12-2026, CEO: «haces exevo pan pero no te comes lo de la backpack»): COMER busca la comida también por el NÚMERO del objeto
 //   (ids de comida de Tibia en src/clase/estilo/data-*) además de por su nombre; prueba con clic derecho y luego doble clic. Lo que encuentra va a S.comidaVista.
 // v2.9.1 (19-12-2026, CEO: «el exura sio cuando estén al 60%, para aprovecharlos»): SIO_PC 80 → 60.
+// v2.9.2 (19-12-2026, CEO: «te estás poniendo el ring of healing, vamos volando; solo por debajo de 800»): el anillo se QUITA en cuanto el maná
+//   pasa de 1000 (antes esperaba al 97% y, con las HMM, nunca llegaba → se quedaba puesto). Al cargar, si hay ≥ 800, Num0 por si estaba puesto.
 (() => {
-  const VER = '2.9.1';
+  const VER = '2.9.2';
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   const BASE = {
@@ -64,7 +66,7 @@
     if (m.v >= 50 && ((baja && cd('escudoYa', 2000, t)) || cd('escudo', 180000, t))) { press('F3'); S.last.escudo = t; S.n.escudo = (S.n.escudo || 0) + 1; S.ult = 'utamo vita' + (baja ? ' (le bajó la vida)' : ''); return; }
     if (m.v < 600 && cd('obj', 1000, t)) { press('F10'); S.n.mf = (S.n.mf || 0) + 1; S.ult = 'mana fluid (' + m.v + ')'; }
     if (!S.anillo && m.v < 800 && cd('anillo', 3000, t)) { press('F11'); S.anillo = true; S.ult = 'ring of healing PUESTO (' + m.v + ')'; }
-    else if (S.anillo && m.v >= m.max * 0.97 && cd('anillo', 3000, t)) { press('Numpad0'); S.anillo = false; S.ult = 'ring of healing QUITADO (maná lleno)'; }
+    else if ((S.anillo || !S.anilloVisto) && m.v >= 1000 && cd('anillo', 3000, t)) { press('Numpad0'); S.anillo = false; S.anilloVisto = true; S.ult = 'ring of healing QUITADO (maná ≥ 1000)'; }
     if (h.v * 100 / h.max <= 60 && m.v >= 40 && cd('yo', 1000, t)) { press('F2'); S.n.gran = (S.n.gran || 0) + 1; return; }
     sio(); runa();
   }
