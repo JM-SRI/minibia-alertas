@@ -1,4 +1,6 @@
-// Minibia SEGUIR JM — v3.7.1 (19-12-2026, CEO: «sin dragons, más cerca mío, se queda arrastrado»): sin dragons, Best Mage va a 1 casilla de Lady y re-apunta cada 300 ms, como Don.
+// Minibia SEGUIR JM — v3.8.0 (19-12-2026, grabación: Best Mage dentro del fuego en 39 de 219 peleas): el dragon pegado a Lady MIRA A LADY
+//   y su fuego sigue recto POR DETRÁS de ella. Best Mage evita ese cono (7 casillas, se abre 1 cada 2): se pone AL LADO de Lady, no detrás.
+// v3.7.1 (19-12-2026, CEO: «sin dragons, más cerca mío, se queda arrastrado»): sin dragons, Best Mage va a 1 casilla de Lady y re-apunta cada 300 ms, como Don.
 // v3.7.0 (19-12-2026, CEO: «Best Mage se pone súper cerca del dragon»): ya no va a un punto fijo dando la vuelta a Lady
 //   (al rodearla pasaba junto al dragon). Ahora, si TODOS los dragons están a ≥ 3 de él y Lady a ≤ 4, NO se mueve. Si no, elige la casilla
 //   a ≤ 3 pasos de él que más le aleje del dragon más cercano sin pasar de 4 de Lady, y va con flechas paso a paso (no clic: el clic rodea).
@@ -63,7 +65,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '3.7.1';
+  const VER = '3.8.0';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', SEGUIDORES = { 'Don Rascaditas': { pega: true }, 'Best Mage': { pega: false, modos: true } }, KEY = '__jmSeguir2On';
   let YO = 'Don Rascaditas';
@@ -207,12 +209,15 @@
       if (ds.length) {
         const dmin = (x, y) => Math.min(...ds.map(q => Math.max(Math.abs(q.dx - x), Math.abs(q.dy - y))));
         const lad = (x, y) => Math.max(Math.abs(o.dx - x), Math.abs(o.dy - y));
-        if (dmin(0, 0) >= 3 && lad(0, 0) <= 4) return;          // bien colocado: quieto
+        const fuego = (x, y) => ds.some(q => { if (Math.max(Math.abs(q.dx - o.dx), Math.abs(q.dy - o.dy)) > 1) return false;
+          let fx = o.dx - q.dx, fy = o.dy - q.dy; if (Math.abs(fx) >= Math.abs(fy)) { fx = Math.sign(fx); fy = 0; } else { fy = Math.sign(fy); fx = 0; } if (!fx && !fy) return false;
+          const a = (x - q.dx) * fx + (y - q.dy) * fy, l = fx ? Math.abs(y - q.dy) : Math.abs(x - q.dx); return a >= 1 && a <= 7 && l <= Math.max(1, (a + 1) >> 1); });
+        if (dmin(0, 0) >= 3 && lad(0, 0) <= 4 && !fuego(0, 0)) return;          // bien colocado: quieto
         let best = null;
         for (let x = -3; x <= 3; x++) for (let y = -3; y <= 3; y++) {
           const L = lad(x, y); if (L < 1 || L > 4) continue;     // nunca encima de Lady, nunca a más de 4
           if (ds.some(q => q.dx === x && q.dy === y)) continue;
-          const sc = Math.min(dmin(x, y), 4) * 10 - Math.max(Math.abs(x), Math.abs(y)) * 2 - L;
+          const sc = Math.min(dmin(x, y), 4) * 10 - (fuego(x, y) ? 40 : 0) - Math.max(Math.abs(x), Math.abs(y)) * 2 - L;
           if (!best || sc > best.sc) best = { x, y, sc };
         }
         if (best && (best.x || best.y) && cd('detras', 500)) {
