@@ -21,8 +21,9 @@
 // v2.8.2 (CEO: «ponlo a 1200, llega todo el rato al máximo») · v2.8.1: HMM (F1 adori gran) con maná ≥ 1200 y SOLO si ningún knight está por debajo del 80%.
 // v2.9.0 (19-12-2026, CEO: «haces exevo pan pero no te comes lo de la backpack»): COMER busca la comida también por el NÚMERO del objeto
 //   (ids de comida de Tibia en src/clase/estilo/data-*) además de por su nombre; prueba con clic derecho y luego doble clic. Lo que encuentra va a S.comidaVista.
+// v2.9.1 (19-12-2026, CEO: «el exura sio cuando estén al 60%, para aprovecharlos»): SIO_PC 80 → 60.
 (() => {
-  const VER = '2.9.0';
+  const VER = '2.9.1';
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   const BASE = {
@@ -52,7 +53,7 @@
   const S = window.__jmCura = { VER, CHARS, last: {}, n: { fluid: 0, exura: 0, utani: 0, uh: 0 }, err: null };
   const cd = (k, ms, t) => { if (t - (S.last[k] || 0) < ms) return false; S.last[k] = t; return true; };
 
-  const SIO = { 'Lady Flow': 'F7', 'Don Rascaditas': 'F8' }, SIO_PC = 80, SIO_MANA = 70;
+  const SIO = { 'Lady Flow': 'F7', 'Don Rascaditas': 'F8' }, SIO_PC = 60, SIO_MANA = 70;
   let hpAnt = null;
   function mago() {
     const h = bar('health-bar'), m = bar('mana-bar'); if (!h || h.v <= 0 || !m) return;
