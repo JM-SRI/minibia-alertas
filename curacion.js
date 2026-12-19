@@ -42,8 +42,10 @@
 //   y se insiste 3 veces, cada 4 s, mientras el maná siga ≥ 1000.
 // v3.3.0 (19-12-2026, CEO: «casi me matan»): KNIGHTS por VIDA ABSOLUTA. Exura (F3) siempre que la vida baje de 900
 //   (Don, con 875 de máximo: en cuanto le falten 30). UH (F9) encima de sí mismo con vida ≤ 400.
+// v3.3.1 (19-12-2026, CEO: «sigues poniéndote el ring»): el 0 se pulsaba A CIEGAS (al cargar y 3 veces seguidas): si el 0 alterna
+//   (pone/quita), acababa PUESTO. Ahora: el 0 UNA sola vez y solo si el anillo lo puso el bot (F11). Nada de pulsar al cargar ni de repetir.
 (() => {
-  const VER = '3.3.0';
+  const VER = '3.3.1';
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   const BASE = {
@@ -87,7 +89,7 @@
     if (m.v >= 800) S.bajo = 0; else if (!S.bajo) S.bajo = t;
     S.anillo = localStorage.__jmAnillo === '1';
     if (!S.anillo && S.bajo && t - S.bajo > 4000 && t - (S.quitado || 0) > 120000 && cd('anillo', 3000, t)) { press('F11'); S.anillo = true; localStorage.__jmAnillo = '1'; localStorage.__jmAnilloQ = '0'; S.ult = 'ring of healing PUESTO (' + m.v + ')'; }
-    else if ((S.anillo || !S.anilloVisto) && m.v >= 1000 && cd('anillo', 4000, t)) { press('Numpad0'); S.anilloVisto = true; S.quitado = t; const q = +(localStorage.__jmAnilloQ || 0) + 1; localStorage.__jmAnilloQ = q; if (q >= 3) { localStorage.__jmAnillo = '0'; S.anillo = false; } S.ult = 'ring of healing QUITADO (maná ≥ 1000)'; }
+    else if (S.anillo && m.v >= 1000 && cd('anillo', 4000, t)) { press('Numpad0'); S.quitado = t; localStorage.__jmAnillo = '0'; S.anillo = false; S.ult = 'ring of healing QUITADO (maná ≥ 1000)'; }
     if (h.v * 100 / h.max <= 60 && m.v >= 40 && cd('yo', 1000, t)) { press('F2'); S.n.gran = (S.n.gran || 0) + 1; return; }
     sio(); runa();
   }
