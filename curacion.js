@@ -40,8 +40,10 @@
 // v3.2.1 (19-12-2026, CEO: «al llegar a 1000 no te quitas el ring, era con el 0»): quitar = Num0 en sus dos formas (con y sin Bloq Num:
 //   key '0' y key 'Insert', ambas code Numpad0). El estado «anillo puesto» se guarda en localStorage (no se pierde al actualizar)
 //   y se insiste 3 veces, cada 4 s, mientras el maná siga ≥ 1000.
+// v3.3.0 (19-12-2026, CEO: «casi me matan»): KNIGHTS por VIDA ABSOLUTA. Exura (F3) siempre que la vida baje de 900
+//   (Don, con 875 de máximo: en cuanto le falten 30). UH (F9) encima de sí mismo con vida ≤ 400.
 (() => {
-  const VER = '3.2.1';
+  const VER = '3.3.0';
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   const BASE = {
@@ -156,10 +158,10 @@
       const h = bar('health-bar'), m = bar('mana-bar'); if (!h || h.v <= 0) return;
       const t = Date.now(), pc = h.v * 100 / h.max;
       // objetos (UH y fluid) comparten exhausted: uno por segundo, el UH primero si la vida está baja
-      if (c.uh && pc <= c.uh.pc) { if (cd('obj', 1000, t)) { press(c.uh.key); S.n.uh++; } }
+      if (c.uh && h.v <= 400) { if (cd('obj', 1000, t)) { press(c.uh.key); S.n.uh++; } }
       else if (c.fluid && h.max - h.v >= c.fluid.falta) { if (cd('obj', 1000, t)) { press(c.fluid.key); S.n.fluid++; } }
       // el exura va aparte (hechizo): sin parar mientras falte vida
-      if (c.exura && m && pc <= c.exura.pc && m.v >= c.exura.mana && cd('exura', 1000, t)) { press(c.exura.key); S.n.exura++; }
+      if (c.exura && m && h.v < Math.min(900, h.max - 30) && m.v >= c.exura.mana && cd('exura', 1000, t)) { press(c.exura.key); S.n.exura++; }
     } catch (e) { S.err = String(e); }
   }
 
