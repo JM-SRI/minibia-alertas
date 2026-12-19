@@ -1,4 +1,6 @@
-// Minibia SEGUIR JM — v3.2.0 (19-12-2026, CEO: «Lady va súper lagueada»): en TRÍO, en Lady se APAGA del todo la caza de larvas
+// Minibia SEGUIR JM — v3.3.0 (19-12-2026, CEO: «grábalo con Lady, vas a aprender cómo lo hacemos»): en TRÍO, Lady GRABA SOLA el viaje
+//   (no hace falta el botón). Muestra cada 300 ms. Además apunta cada dragon que aparece/muere y cuándo Lady espera.
+// v3.2.0 (19-12-2026, CEO: «Lady va súper lagueada»): en TRÍO, en Lady se APAGA del todo la caza de larvas
 //   (Worker, mapa de calor, rastro de 8.000 pasos: lo que la ahogaba el 18-dic). De noche, sin Best Mage, no se toca.
 // v3.1.0 (19-12-2026, CEO: «el Rascaditas me ha matado los Demon Skeleton, no ataca solo lo que pone Dragon»):
 //   el bot de CAZA de Don marcaba en Battle con CLIC (no con F1). En TRÍO se bloquea también todo clic de un bot sobre una fila de Battle
@@ -46,7 +48,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '3.2.0';
+  const VER = '3.3.0';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', SEGUIDORES = { 'Don Rascaditas': { pega: true }, 'Best Mage': { pega: false, modos: true } }, KEY = '__jmSeguir2On';
   let YO = 'Don Rascaditas';
@@ -284,7 +286,7 @@
   let ocupado = false;
   function tick() {
     if (ocupado) return; ocupado = true;
-    try { const yo = charName(); if (SEGUIDORES[yo]) YO = yo; if (yo === LIDER || SEGUIDORES[yo]) noSummons(yo); if (yo === LIDER && window.__LF && cd('libera', 3000) && trio()) libera(); if (S.on && SEGUIDORES[yo]) seguir(); if (yo === 'Best Mage' && hmmOn()) hmmDragons(); if (cd('pintaH', 1000)) { pintaH(); pintaV(); } if (yo === LIDER) { if (recOn() && cd('grabar', 200)) grabar(); if (cd('vuelca', 3000)) vuelca(); if (cd('pintaR', 1000)) pintaR(); } if (cd('pinta', 1000)) pinta(); }
+    try { const yo = charName(); if (SEGUIDORES[yo]) YO = yo; if (yo === LIDER || SEGUIDORES[yo]) noSummons(yo); if (yo === LIDER && window.__LF && cd('libera', 3000) && trio()) libera(); if (S.on && SEGUIDORES[yo]) seguir(); if (yo === 'Best Mage' && hmmOn()) hmmDragons(); if (cd('pintaH', 1000)) { pintaH(); pintaV(); } if (yo === LIDER) { if (!recOn() && trio() && cd('autoRec', 5000)) rb.onclick(); if (recOn() && cd('grabar', 300)) grabar(); if (recOn() && cd('dragones', 1000)) { const nd = battle().filter(w => /dragon/i.test(nm(w)) && pcOf(w) > 0).length; if (nd !== G.nd) { guarda([Date.now(), 'DRAGONES', nd + '@' + G.x + '_' + G.y, 'A']); G.nd = nd; } } if (cd('vuelca', 3000)) vuelca(); if (cd('pintaR', 1000)) pintaR(); } if (cd('pinta', 1000)) pinta(); }
     catch (e) { S.err = String(e); } finally { ocupado = false; }
   }
   const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),200)'], { type: 'text/javascript' })));
