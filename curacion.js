@@ -12,13 +12,14 @@
 //   maná < 600 → F10 mana fluid (1 por segundo).
 // v2.4.0 (19-12-2026, CEO «utamo vita solamente cuando estemos en caza»): escudo, ring y mana fluid de Best Mage SOLO EN CAZA
 //   = botón de seguir en A DISTANCIA o botón HMM DRAGONS en ON. Fuera de caza solo cura (exura gran y sio).
+// v2.5.0 (19-12-2026, CEO: «el life fluid, cuando les falte 100 o más de vida, que se vayan echando todo el rato»): F2 fluid por lo que FALTA (≥ 100), 1 por segundo.
 (() => {
-  const VER = '2.4.0';
+  const VER = '2.5.0';
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   const BASE = {
     uh:    { key: 'F9', pc: 30 },               // UH con vida ≤ 30%
-    fluid: { key: 'F2', pc: 40 },               // life fluid ≤ 40%
+    fluid: { key: 'F2', falta: 100 },           // life fluid cuando faltan ≥ 100 de vida (todo el rato)
     exura: { key: 'F3', pc: 70, mana: 20 },     // exura ≤ 70% (su maná solo sirve para esto)
   };
   const CHARS = { 'Lady Flow': JSON.parse(JSON.stringify(BASE)), 'Don Rascaditas': JSON.parse(JSON.stringify(BASE)) };
@@ -72,7 +73,7 @@
       const t = Date.now(), pc = h.v * 100 / h.max;
       // objetos (UH y fluid) comparten exhausted: uno por segundo, el UH primero si la vida está baja
       if (c.uh && pc <= c.uh.pc) { if (cd('obj', 1000, t)) { press(c.uh.key); S.n.uh++; } }
-      else if (c.fluid && pc <= c.fluid.pc) { if (cd('obj', 1000, t)) { press(c.fluid.key); S.n.fluid++; } }
+      else if (c.fluid && h.max - h.v >= c.fluid.falta) { if (cd('obj', 1000, t)) { press(c.fluid.key); S.n.fluid++; } }
       // el exura va aparte (hechizo): sin parar mientras falte vida
       if (c.exura && m && pc <= c.exura.pc && m.v >= c.exura.mana && cd('exura', 1000, t)) { press(c.exura.key); S.n.exura++; }
     } catch (e) { S.err = String(e); }
