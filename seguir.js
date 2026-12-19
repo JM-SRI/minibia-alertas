@@ -1,4 +1,5 @@
-// Minibia SEGUIR JM — v3.6.0 (19-12-2026, CEO: «sí, móntalo»): BEST MAGE en A DISTANCIA se pone DETRÁS de Lady, al lado CONTRARIO
+// Minibia SEGUIR JM — v3.6.1 (19-12-2026): lleva dentro el AUTO-ACTUALIZADOR (cada 15 s, desde el propio juego).
+// v3.6.0 (19-12-2026, CEO: «sí, móntalo»): BEST MAGE en A DISTANCIA se pone DETRÁS de Lady, al lado CONTRARIO
 //   del dragon más cercano a ella (Lady en medio): objetivo = Lady + 2·dirección(Lady − dragon). Sin dragon: 2-3 casillas como antes.
 // v3.5.1 (19-12-2026, CEO: «está muy separado»): Best Mage vuelve a 2-3 casillas de Lady; se aparta del dragon solo sin pasar de 4.
 // v3.5.0 (19-12-2026, CEO: «te están dando los hits los cave dragon, aprende a ir un poquito más apartado»):
@@ -58,7 +59,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '3.6.0';
+  const VER = '3.6.1';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', SEGUIDORES = { 'Don Rascaditas': { pega: true }, 'Best Mage': { pega: false, modos: true } }, KEY = '__jmSeguir2On';
   let YO = 'Don Rascaditas';
@@ -340,4 +341,30 @@
   w.onmessage = tick;
   S.stop = () => { for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'contextmenu']) window.removeEventListener(t, tapaClic, true); window.removeEventListener('keydown', tapaF1, true); window.removeEventListener('keyup', tapaF1, true); w.terminate(); bt.remove(); hb2.remove(); rb.remove(); vb.remove(); document.removeEventListener('mousedown', onDown, true); document.removeEventListener('keydown', onKey, true); vuelca(); };
   S.L('v' + VER + ' activa'); console.log('[Minibia Seguir JM] v' + VER + ' activa (solo Don)');
+})();
+
+// AUTO-ACTUALIZADOR EN EL JUEGO (19-12-2026, CEO: «más rápido todavía, no me fío»): cada 15 s mira el último commit de GitHub
+//   (petición condicional: si no hay cambios, GitHub contesta 304 y no gasta cupo). Si cambió, baja seguir.js y los módulos que
+//   ya estén cargados (curacion, alertas) de ESE commit y los mete en caliente. Sin F5, sin ↻. Etiqueta abajo a la derecha con la versión.
+(() => {
+  if (window.__jmAutoIv) clearInterval(window.__jmAutoIv);
+  const R = 'JM-SRI/minibia-alertas';
+  const MOD = [['seguir.js', () => true], ['curacion.js', () => !!window.__jmCura], ['alertas.js', () => !!window.__jmAlertas]];
+  let et = null;
+  const chapa = () => { let b = document.getElementById('__jmAutoChapa'); if (!b) { b = document.createElement('div'); b.id = '__jmAutoChapa'; b.style.cssText = 'position:fixed;right:4px;bottom:2px;z-index:2147483646;font:10px monospace;color:#7f7;background:#000a;padding:1px 4px;pointer-events:none'; document.body.appendChild(b); } b.textContent = 'seguir ' + ((window.__jmSeguir || {}).VER || '?') + ' · cura ' + ((window.__jmCura || {}).VER || '-') + ' · mirado ' + new Date().toLocaleTimeString().slice(0, 8); };
+  async function mira() {
+    try {
+      const h = { Accept: 'application/vnd.github.sha' }; if (et) h['If-None-Match'] = et;
+      const r = await fetch('https://api.github.com/repos/' + R + '/commits/main', { headers: h, cache: 'no-cache' });
+      if (r.status === 200) {
+        et = r.headers.get('ETag') || et; const sha = (await r.text()).trim();
+        if (/^[0-9a-f]{40}$/.test(sha) && sha !== window.__jmAutoSha) {
+          const primera = !window.__jmAutoSha; window.__jmAutoSha = sha;
+          if (!primera) for (const [f, si] of MOD) { if (!si()) continue; const t = await (await fetch('https://raw.githubusercontent.com/' + R + '/' + sha + '/' + f, { cache: 'no-store' })).text(); if (t.length > 500 && /\}\)\(\);?\s*$/.test(t)) (0, eval)(t + '\n//# sourceURL=auto-' + f); }
+        }
+      }
+    } catch (e) {}
+    try { chapa(); } catch (e) {}
+  }
+  window.__jmAutoIv = setInterval(mira, 15000); mira();
 })();
