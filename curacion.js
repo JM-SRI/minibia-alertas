@@ -45,8 +45,10 @@
 // v3.3.1 (19-12-2026, CEO: «sigues poniéndote el ring»): el 0 se pulsaba A CIEGAS (al cargar y 3 veces seguidas): si el 0 alterna
 //   (pone/quita), acababa PUESTO. Ahora: el 0 UNA sola vez y solo si el anillo lo puso el bot (F11). Nada de pulsar al cargar ni de repetir.
 // v3.3.2 (19-12-2026, CEO: «si Best Mage tiene menos de 300, exura gran para él»): F2 con vida < 300 (o ≤ 60%), ANTES del escudo y del sio.
+// v3.4.0 (19-12-2026, CEO: «si vemos 2 dragons o más en Battle, los knights tiran HMM con el F8 hasta que quede uno»): KNIGHTS con ≥ 2 dragons
+//   vivos en Battle y un DRAGON marcado → F8 (HMM) cada 2 s. Comparte exhausted con la UH, que va primero. Con 1 dragon, nada.
 (() => {
-  const VER = '3.3.2';
+  const VER = '3.4.0';
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   const BASE = {
@@ -166,6 +168,13 @@
       else if (c.fluid && h.max - h.v >= c.fluid.falta) { if (cd('obj', 1000, t)) { press(c.fluid.key); S.n.fluid++; } }
       // el exura va aparte (hechizo): sin parar mientras falte vida
       if (c.exura && m && h.v < Math.min(900, h.max - 30) && m.v >= c.exura.mana && cd('exura', 1000, t)) { press(c.exura.key); S.n.exura++; }
+      // varios dragons: HMM (F8) al dragon marcado hasta que quede uno
+      if (h.v > 400) {
+        const rows = [...document.querySelectorAll('#battle-window .battle-window-target-wrapper')].filter(w => w.offsetParent && /dragon/i.test(w.textContent));
+        const vivos = rows.filter(w => { const b = w.querySelector('.battle-window-target-stats-bar.health'); return !b || parseFloat(b.style.width) > 0; });
+        const marcado = vivos.find(w => /red/i.test(w.style.border || ''));
+        if (vivos.length >= 2 && marcado && cd('obj', 2000, t)) { press('F8'); S.n.hmm = (S.n.hmm || 0) + 1; S.ult = 'HMM (F8): ' + vivos.length + ' dragons'; }
+      }
     } catch (e) { S.err = String(e); }
   }
 
