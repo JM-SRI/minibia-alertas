@@ -1,4 +1,7 @@
-// Minibia SEGUIR JM — v3.3.1 (19-12-2026): en BEST MAGE el F1 NO se bloquea (ahí F1 = adori gran, hacer HMM, no atacar).
+// Minibia SEGUIR JM — v3.4.0 (19-12-2026, CEO: «la pantalla en sí, para entender cómo me llevo el dragón para que no le pegue a Best Mage»):
+//   la grabadora de Lady apunta cada segundo, con dragons a la vista, DÓNDE está cada dragon y Best Mage respecto a Lady (etiquetas de nombre).
+//   Y ya no empieza de 0,0 cuando llega una versión nueva: guarda su posición.
+// v3.3.1 (19-12-2026): en BEST MAGE el F1 NO se bloquea (ahí F1 = adori gran, hacer HMM, no atacar).
 // v3.3.0 (19-12-2026, CEO: «grábalo con Lady, vas a aprender cómo lo hacemos»): en TRÍO, Lady GRABA SOLA el viaje
 //   (no hace falta el botón). Muestra cada 300 ms. Además apunta cada dragon que aparece/muere y cuándo Lady espera.
 // v3.2.0 (19-12-2026, CEO: «Lady va súper lagueada»): en TRÍO, en Lady se APAGA del todo la caza de larvas
@@ -49,7 +52,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '3.3.1';
+  const VER = '3.4.0';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', SEGUIDORES = { 'Don Rascaditas': { pega: true }, 'Best Mage': { pega: false, modos: true } }, KEY = '__jmSeguir2On';
   let YO = 'Don Rascaditas';
@@ -222,12 +225,23 @@
   rb.style.cssText = 'position:fixed;right:8px;bottom:8px;z-index:2147483000;font:bold 12px system-ui,sans-serif;padding:4px 10px;border-radius:6px;cursor:pointer;user-select:none;color:#fff;display:none';
   const recOn = () => localStorage.getItem(KREC) === '1';
   const G = { prev: null, x: 0, y: 0, z: 0, esc: {}, pend: [], ultAcc: null, pasos: 0, plantas: 0, w: 0, h: 0 };
+  try { Object.assign(G, JSON.parse(localStorage.getItem('__jmGrabaG') || '{}')); } catch (e) {}
   const mc = document.createElement('canvas'), mx = mc.getContext('2d', { willReadFrequently: true });
+  function vista() {     // dónde están dragons y Best Mage respecto a Lady (en casillas)
+    const cw = document.getElementById('canvas-id'), sc = document.getElementById('screen'); if (!cw || !sc) return;
+    const T = sc.getBoundingClientRect().width / 15;
+    const all = [...cw.querySelectorAll('div,span')].filter(e => !e.children.length && e.offsetParent && e.textContent.trim().length < 30);
+    const yo = all.find(e => e.textContent.trim() === LIDER); if (!yo) return; const ry = yo.getBoundingClientRect();
+    const rel = e => { const r = e.getBoundingClientRect(); return Math.round((r.x + r.width / 2 - ry.x - ry.width / 2) / T) + '_' + Math.round((r.y - ry.y) / T); };
+    const ds = all.filter(e => /dragon/i.test(e.textContent)); if (!ds.length) return;
+    const bm = all.find(e => e.textContent.trim() === 'Best Mage'), dn = all.find(e => e.textContent.trim() === 'Don Rascaditas');
+    guarda([Date.now(), 'VISTA', ds.map(e => 'D' + rel(e)).join(';') + (bm ? ';B' + rel(bm) : '') + (dn ? ';N' + rel(dn) : '') + '@' + G.x + '_' + G.y, 'A']);
+  }
   const pintaR = () => { rb.style.display = charName() === LIDER ? '' : 'none'; rb.textContent = (recOn() ? '⏺ GRABANDO VIAJE · ' + G.pasos + ' pasos · ' + G.plantas + ' plantas' : '⏺ GRABAR VIAJE OFF'); rb.style.background = recOn() ? '#c0392b' : '#555'; };
   const guarda = p => { G.pend.push(p); };
-  const vuelca = () => { if (!G.pend.length) return; try { const T = JSON.parse(localStorage.getItem('__jmCueva') || '[]'); localStorage.setItem('__jmCueva', JSON.stringify(T.concat(G.pend).slice(-6000))); G.pend = []; } catch (e) {} };
+  const vuelca = () => { try { localStorage.setItem('__jmGrabaG', JSON.stringify({ x: G.x, y: G.y, z: G.z, fx: G.fx, fy: G.fy, esc: G.esc, pasos: G.pasos, plantas: G.plantas })); } catch (e) {} if (!G.pend.length) return; try { const T = JSON.parse(localStorage.getItem('__jmCueva') || '[]'); localStorage.setItem('__jmCueva', JSON.stringify(T.concat(G.pend).slice(-6000))); G.pend = []; } catch (e) {} };
   rb.onclick = () => { const on = !recOn(); localStorage.setItem(KREC, on ? '1' : '0');
-    if (on) { localStorage.setItem('__jmCueva', '[]'); localStorage.setItem('__jmCuevaEnv', '0'); Object.assign(G, { prev: null, x: 0, y: 0, z: 0, esc: {}, pend: [], pasos: 0, plantas: 0 }); guarda([Date.now(), 'INICIO', VER, 'A']); }
+    if (on) { localStorage.removeItem('__jmGrabaG'); localStorage.setItem('__jmCueva', '[]'); localStorage.setItem('__jmCuevaEnv', '0'); Object.assign(G, { prev: null, x: 0, y: 0, z: 0, esc: {}, pend: [], pasos: 0, plantas: 0 }); guarda([Date.now(), 'INICIO', VER, 'A']); }
     else { guarda([Date.now(), 'FIN', G.pasos, 'A']); vuelca(); }
     S.L('grabar viaje ' + (on ? 'ON' : 'OFF')); pintaR(); };
   document.body.appendChild(rb);
@@ -287,7 +301,7 @@
   let ocupado = false;
   function tick() {
     if (ocupado) return; ocupado = true;
-    try { const yo = charName(); if (SEGUIDORES[yo]) YO = yo; if (yo === LIDER || SEGUIDORES[yo]) noSummons(yo); if (yo === LIDER && window.__LF && cd('libera', 3000) && trio()) libera(); if (S.on && SEGUIDORES[yo]) seguir(); if (yo === 'Best Mage' && hmmOn()) hmmDragons(); if (cd('pintaH', 1000)) { pintaH(); pintaV(); } if (yo === LIDER) { if (!recOn() && trio() && cd('autoRec', 5000)) rb.onclick(); if (recOn() && cd('grabar', 300)) grabar(); if (recOn() && cd('dragones', 1000)) { const nd = battle().filter(w => /dragon/i.test(nm(w)) && pcOf(w) > 0).length; if (nd !== G.nd) { guarda([Date.now(), 'DRAGONES', nd + '@' + G.x + '_' + G.y, 'A']); G.nd = nd; } } if (cd('vuelca', 3000)) vuelca(); if (cd('pintaR', 1000)) pintaR(); } if (cd('pinta', 1000)) pinta(); }
+    try { const yo = charName(); if (SEGUIDORES[yo]) YO = yo; if (yo === LIDER || SEGUIDORES[yo]) noSummons(yo); if (yo === LIDER && window.__LF && cd('libera', 3000) && trio()) libera(); if (S.on && SEGUIDORES[yo]) seguir(); if (yo === 'Best Mage' && hmmOn()) hmmDragons(); if (cd('pintaH', 1000)) { pintaH(); pintaV(); } if (yo === LIDER) { if (!recOn() && trio() && cd('autoRec', 5000)) rb.onclick(); if (recOn() && cd('grabar', 300)) grabar(); if (recOn() && cd('vista', 1000)) vista(); if (recOn() && cd('dragones', 1000)) { const nd = battle().filter(w => /dragon/i.test(nm(w)) && pcOf(w) > 0).length; if (nd !== G.nd) { guarda([Date.now(), 'DRAGONES', nd + '@' + G.x + '_' + G.y, 'A']); G.nd = nd; } } if (cd('vuelca', 3000)) vuelca(); if (cd('pintaR', 1000)) pintaR(); } if (cd('pinta', 1000)) pinta(); }
     catch (e) { S.err = String(e); } finally { ocupado = false; }
   }
   const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),200)'], { type: 'text/javascript' })));
