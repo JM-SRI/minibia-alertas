@@ -13,8 +13,9 @@
 // v2.4.0 (19-12-2026, CEO «utamo vita solamente cuando estemos en caza»): escudo, ring y mana fluid de Best Mage SOLO EN CAZA
 //   = botón de seguir en A DISTANCIA o botón HMM DRAGONS en ON. Fuera de caza solo cura (exura gran y sio).
 // v2.5.0 (19-12-2026, CEO: «el life fluid, cuando les falte 100 o más de vida, que se vayan echando todo el rato»): F2 fluid por lo que FALTA (≥ 100), 1 por segundo.
+// v2.6.0 (19-12-2026, CEO): BEST MAGE con maná ≥ 1200 → F1 adori gran (hace HMM) cada 2 s, siempre (en caza y fuera). Va DESPUÉS de escudo, su vida y el sio.
 (() => {
-  const VER = '2.5.0';
+  const VER = '2.6.0';
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   const BASE = {
@@ -50,13 +51,14 @@
     const h = bar('health-bar'), m = bar('mana-bar'); if (!h || h.v <= 0 || !m) return;
     const t = Date.now(), baja = hpAnt !== null && h.v < hpAnt; hpAnt = h.v;
     const caza = localStorage.getItem('__jmSeguir2On') === '2' || localStorage.getItem('__jmHmmDragon') === '1';
-    if (!caza) { S.last.escudo = 0; if (h.v * 100 / h.max <= 60 && m.v >= 40 && cd('yo', 1000, t)) { press('F2'); return; } return sio(); }
+    const runa = () => { const mm = bar('mana-bar'); if (mm && mm.v >= 1200 && cd('runa', 2000, Date.now())) { press('F1'); S.n.runas = (S.n.runas || 0) + 1; } };
+    if (!caza) { S.last.escudo = 0; if (h.v * 100 / h.max <= 60 && m.v >= 40 && cd('yo', 1000, t)) { press('F2'); return; } sio(); return runa(); }
     if (m.v >= 50 && ((baja && cd('escudoYa', 2000, t)) || cd('escudo', 180000, t))) { press('F3'); S.last.escudo = t; S.n.escudo = (S.n.escudo || 0) + 1; S.ult = 'utamo vita' + (baja ? ' (le bajó la vida)' : ''); return; }
     if (m.v < 600 && cd('obj', 1000, t)) { press('F10'); S.n.mf = (S.n.mf || 0) + 1; S.ult = 'mana fluid (' + m.v + ')'; }
     if (!S.anillo && m.v < 800 && cd('anillo', 3000, t)) { press('F11'); S.anillo = true; S.ult = 'ring of healing PUESTO (' + m.v + ')'; }
     else if (S.anillo && m.v >= m.max * 0.97 && cd('anillo', 3000, t)) { press('Numpad0'); S.anillo = false; S.ult = 'ring of healing QUITADO (maná lleno)'; }
     if (h.v * 100 / h.max <= 60 && m.v >= 40 && cd('yo', 1000, t)) { press('F2'); S.n.gran = (S.n.gran || 0) + 1; return; }
-    sio();
+    sio(); runa();
   }
   function sio() {
     const m = bar('mana-bar'); if (!m || m.v < SIO_MANA) return;
