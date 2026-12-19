@@ -5,8 +5,10 @@
 // v2.1.1 (17-12-2026): 👑 aviso cuando un Chancellor de la lista VIP pasa a conectado (verde). Solo pita; la desconexión se apunta en el historial.
 // v2.1.2 (CEO: «si ya me has puesto una alerta y se ha ido, no me cargues otra vez la misma… solo por nuevos mensajes»): 👤 una vez por persona cada 24 h, 💬 una vez por mensaje, 👑 VIP una vez cada 2 h. Se recuerda aunque se recargue la página.
 // v2.1.3 (CEO: «te estás centrando en un mensaje ya antiguo dentro del default y sigues sacando alertas»): staff y «te nombran» que vienen de una línea de chat, también UNA vez por mensaje (2 h). El chat de Minibia no lleva HH:MM y la línea vieja se repinta cada minuto.
+// v2.2.0 (19-12-2026, CEO: «el mensajito de join party fuera; solo quiero alertas cuando un chancellor, un god, cosas de esas, que si no me salen millones»):
+//   SOLO STAFF: 👑 god/chancellor, 👑 VIP chancellor conectado y 🤖 anti-bot. APAGADOS a la fuerza: te hablan/nombre (invitaciones de party…), algo al lado, hay alguien, chat.
 (() => {
-  const VER = '2.1.3';
+  const VER = '2.2.0';
   if (window.__jmAlertas && window.__jmAlertas.stop) { try { window.__jmAlertas.stop(); } catch (e) {} }   // versión vieja fuera
   const IV = [], OBS = [];
   const every = (f, ms) => { const i = setInterval(f, ms); IV.push(i); return i; };
@@ -17,10 +19,12 @@
   const NPCS = ['Sandra', 'Chrystal', 'Frederik', 'Alesar', 'Jack Fate'];  // NPCs: nunca alerta aunque digan su nombre
   let cfg = { antibot: true, god: true, nombre: true, suelo: true, persona: true, chat: true, vip: true, vol: 25 };
   try { cfg = Object.assign(cfg, JSON.parse(localStorage.getItem('__jmAlertasCfg') || '{}')); } catch (e) {}
+  const SOLO_STAFF = { nombre: false, suelo: false, persona: false, chat: false };
+  Object.assign(cfg, SOLO_STAFF);
   // ajustes y "Probar pitido" llegan desde el botón de la extensión
   const onMsg = ev => {
     const m = ev.data; if (!m || ev.source !== window) return;
-    if (m.__jmAlertasCfg) { cfg = Object.assign(cfg, m.__jmAlertasCfg); try { localStorage.setItem('__jmAlertasCfg', JSON.stringify(cfg)); } catch (e) {} }
+    if (m.__jmAlertasCfg) { cfg = Object.assign(cfg, m.__jmAlertasCfg, SOLO_STAFF); try { localStorage.setItem('__jmAlertasCfg', JSON.stringify(cfg)); } catch (e) {} }
     if (m.__jmAlertasTest) fire('prueba', 'v' + VER, 0);
   };
   window.addEventListener('message', onMsg);
