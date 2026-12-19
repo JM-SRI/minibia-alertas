@@ -1,4 +1,5 @@
-// Minibia SEGUIR JM — v3.10.0 (19-12-2026): con ≥ 2 dragons a la vista, Best Mage se pone a ≤ 2 casillas de Lady (radio del mass healing), fuera del fuego.
+// Minibia SEGUIR JM — v3.10.1: la etiqueta verde cuenta lo que hace: hmm (asterisco), runas (adori), sio, mass, ring.
+// v3.10.0 (19-12-2026): con ≥ 2 dragons a la vista, Best Mage se pone a ≤ 2 casillas de Lady (radio del mass healing), fuera del fuego.
 // v3.9.2 (19-12-2026, CEO: «no se me mueve Lady»): Best Mage pegado a 1 casilla le tapaba el paso en los pasillos: vuelve a 2 casillas (rápido, cada 300 ms).
 // v3.9.1 (19-12-2026, CEO: «Lady va muy lenta otra vez»): grabadora más ligera: mapa cada 1 s (antes 0,3) y fotos de combate cada 2 s.
 // v3.9.0 (19-12-2026, CEO: «en Lady que ataque automáticamente cuando ve un dragon»): LADY, en trío, si no tiene
@@ -70,7 +71,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '3.10.0';
+  const VER = '3.10.1';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', SEGUIDORES = { 'Don Rascaditas': { pega: true }, 'Best Mage': { pega: false, modos: true } }, KEY = '__jmSeguir2On';
   let YO = 'Don Rascaditas';
@@ -391,7 +392,7 @@
   const R = 'JM-SRI/minibia-alertas';
   const MOD = [['seguir.js', () => true], ['curacion.js', () => !!window.__jmCura], ['alertas.js', () => !!window.__jmAlertas]];
   let et = null;
-  const chapa = () => { let b = document.getElementById('__jmAutoChapa'); if (!b) { b = document.createElement('div'); b.id = '__jmAutoChapa'; b.style.cssText = 'position:fixed;right:4px;bottom:2px;z-index:2147483646;font:10px monospace;color:#7f7;background:#000a;padding:1px 4px;pointer-events:none'; document.body.appendChild(b); } b.textContent = 'seguir ' + ((window.__jmSeguir || {}).VER || '?') + ' · cura ' + ((window.__jmCura || {}).VER || '-') + ' · mirado ' + new Date().toLocaleTimeString().slice(0, 8); };
+  const chapa = () => { let b = document.getElementById('__jmAutoChapa'); if (!b) { b = document.createElement('div'); b.id = '__jmAutoChapa'; b.style.cssText = 'position:fixed;right:4px;bottom:2px;z-index:2147483646;font:10px monospace;color:#7f7;background:#000a;padding:1px 4px;pointer-events:none'; document.body.appendChild(b); } const sn = (window.__jmSeguir || {}).n || {}, cn = (window.__jmCura || {}).n || {}; b.textContent = 'seguir ' + ((window.__jmSeguir || {}).VER || '?') + ' · cura ' + ((window.__jmCura || {}).VER || '-') + ' · mirado ' + new Date().toLocaleTimeString().slice(0, 8) + ' · hmm ' + (sn.hmmd || sn.hmm || cn.hmm || 0) + ' · runas ' + (cn.runas || 0) + ' · sio ' + (cn.sio || 0) + ' · mass ' + (cn.masa || 0) + ' · exura ' + (cn.exura || 0) + ' · ' + ((window.__jmCura || {}).ult || ''); };
   async function mira() {
     try {
       const h = { Accept: 'application/vnd.github.sha' }; if (et) h['If-None-Match'] = et;
