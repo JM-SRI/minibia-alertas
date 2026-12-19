@@ -1,4 +1,7 @@
-// Minibia SEGUIR JM — v2.2.0 (19-12-2026, CEO: «tienes que aprender qué tipo de subida hay: flechas, clic derecho o agujerito marrón con cuerda; bajar es solo ponerte encima»).
+// Minibia SEGUIR JM — v2.3.0 (19-12-2026, CEO: «yo manejo a Lady y que le sigan el resto; en Cave Dragon Best Mage a distancia»).
+//   Ahora también BEST MAGE. Su botón tiene 3 posiciones: OFF → JUNTO (encima de Lady, para viajar) → DISTANCIA (2-3 casillas detrás, para cazar).
+//   Best Mage NO pulsa ninguna tecla de ataque (su F8 es «exura sio Don»): solo anda y sube escaleras. Don sigue igual (encima, pega, HMM F8).
+// v2.2.0 (19-12-2026, CEO: «tienes que aprender qué tipo de subida hay: flechas, clic derecho o agujerito marrón con cuerda; bajar es solo ponerte encima»).
 //   APRENDE: cada vez que Lady desaparece, Don mira el minimapa alrededor (huella de la zona) y, cuando la vuelve a ver, apunta QUÉ funcionó
 //   (pisar / clic derecho / cuerda / de lado) para esa huella en localStorage __jmEscaleras. La próxima vez en ese sitio usa ese método AL MOMENTO.
 //   Sin aprender: primero pisar (bajar = ponerse encima), luego clic derecho, luego cuerda, luego los lados.
@@ -14,10 +17,12 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '2.2.0';
+  const VER = '2.3.0';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
-  const LIDER = 'Lady Flow', YO = 'Don Rascaditas', KEY = '__jmSeguir2On';
-  const S = window.__jmSeguir = { VER, log: [], mem: () => JSON.parse(localStorage.getItem('__jmEscaleras') || '{}'), on: localStorage.getItem(KEY) === '1', n: { paso: 0, clic: 0, atk: 0, esc: 0, hmm: 0 } };
+  const LIDER = 'Lady Flow', SEGUIDORES = { 'Don Rascaditas': { pega: true }, 'Best Mage': { pega: false, modos: true } }, KEY = '__jmSeguir2On';
+  let YO = 'Don Rascaditas';
+  const modo = () => { const v = localStorage.getItem(KEY) || '0'; return v === '1' ? 'junto' : v === '2' ? 'distancia' : 'off'; };
+  const S = window.__jmSeguir = { VER, log: [], mem: () => JSON.parse(localStorage.getItem('__jmEscaleras') || '{}'), on: (localStorage.getItem(KEY) || '0') !== '0', n: { paso: 0, clic: 0, atk: 0, esc: 0, hmm: 0 } };
   S.L = m => { S.log.push(new Date().toTimeString().slice(0, 8) + ' ' + m); if (S.log.length > 60) S.log.shift(); };
   const charName = () => { const e = document.querySelector('.character-select-row.selected .character-select-name'); return e ? e.textContent.trim() : ''; };
   const KC = { F1: 112, F5: 116, F8: 119, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
@@ -106,7 +111,7 @@
 
   function seguir() {
     const o = offset(); if (!o) return;
-    pegar();
+    if (SEGUIDORES[YO].pega) pegar();
     if (o.fuera) return perdida();
     if (busca) {
       S.L('Lady otra vez a la vista (' + Math.round((Date.now() - busca.t) / 1000) + ' s)');
@@ -116,6 +121,11 @@
     busca = null;
     if (o.dx || o.dy) dir = { dx: sg(o.dx), dy: sg(o.dy) };     // hacia dónde se ha ido Lady
     visto = { dx: o.dx, dy: o.dy, t: Date.now() };
+    if (modo() === 'distancia') {                                 // Best Mage cazando: 2-3 casillas detrás, nunca encima
+      const d = Math.max(Math.abs(o.dx), Math.abs(o.dy));
+      if (d > 3 && cd('clic', 600)) { casilla(o.dx - 2 * sg(o.dx), o.dy - 2 * sg(o.dy)); S.n.clic++; }
+      return;
+    }
     if (!o.dx && !o.dy) return;                                   // encima de ella
     if (Math.abs(o.dx) <= 1 && Math.abs(o.dy) <= 1) {
       if (cd('paso', 250)) { press(o.dx > 0 ? 'ArrowRight' : o.dx < 0 ? 'ArrowLeft' : o.dy > 0 ? 'ArrowDown' : 'ArrowUp'); S.n.paso++; }
@@ -126,14 +136,14 @@
 
   const bt = document.createElement('div');
   bt.style.cssText = 'position:fixed;right:8px;bottom:8px;z-index:2147483000;font:bold 12px system-ui,sans-serif;padding:4px 10px;border-radius:6px;cursor:pointer;user-select:none;color:#fff;display:none';
-  const pinta = () => { bt.style.display = charName() === YO ? '' : 'none'; bt.textContent = '👣 SEGUIR A LADY ' + (S.on ? 'ON' : 'OFF') + (S.on && busca ? ' · buscándola' : '') + ' · ' + Object.keys(MEM).length + ' escaleras sabidas'; bt.style.background = S.on ? '#1a7f37' : '#8a1c1c'; };
-  bt.onclick = () => { S.on = !S.on; localStorage.setItem(KEY, S.on ? '1' : '0'); busca = null; visto = null; S.L(S.on ? 'ON' : 'OFF'); pinta(); };
+  const pinta = () => { const yo = charName(); bt.style.display = SEGUIDORES[yo] ? '' : 'none'; const m = modo(); bt.textContent = '👣 SEGUIR A LADY ' + (!S.on ? 'OFF' : SEGUIDORES[yo] && SEGUIDORES[yo].modos ? (m === 'distancia' ? '· A DISTANCIA' : '· JUNTO') : 'ON') + (S.on && busca ? ' · buscándola' : '') + ' · ' + Object.keys(MEM).length + ' escaleras sabidas'; bt.style.background = !S.on ? '#8a1c1c' : modo() === 'distancia' ? '#1f5fbf' : '#1a7f37'; };
+  bt.onclick = () => { const cic = SEGUIDORES[charName()] && SEGUIDORES[charName()].modos; const v = localStorage.getItem(KEY) || '0'; const nv = cic ? (v === '0' ? '1' : v === '1' ? '2' : '0') : (v === '0' ? '1' : '0'); localStorage.setItem(KEY, nv); S.on = nv !== '0'; busca = null; visto = null; S.L('modo ' + modo()); pinta(); };
   document.body.appendChild(bt);
 
   let ocupado = false;
   function tick() {
     if (ocupado) return; ocupado = true;
-    try { if (S.on && charName() === YO) seguir(); if (cd('pinta', 1000)) pinta(); }
+    try { const yo = charName(); if (SEGUIDORES[yo]) YO = yo; if (S.on && SEGUIDORES[yo]) seguir(); if (cd('pinta', 1000)) pinta(); }
     catch (e) { S.err = String(e); } finally { ocupado = false; }
   }
   const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),200)'], { type: 'text/javascript' })));
