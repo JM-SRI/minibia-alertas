@@ -14,8 +14,10 @@
 //   = botón de seguir en A DISTANCIA o botón HMM DRAGONS en ON. Fuera de caza solo cura (exura gran y sio).
 // v2.5.0 (19-12-2026, CEO: «el life fluid, cuando les falte 100 o más de vida, que se vayan echando todo el rato»): F2 fluid por lo que FALTA (≥ 100), 1 por segundo.
 // v2.6.0 (19-12-2026, CEO): BEST MAGE con maná ≥ 1200 → F1 adori gran (hace HMM) cada 2 s, siempre (en caza y fuera). Va DESPUÉS de escudo, su vida y el sio.
+// v2.7.0 (19-12-2026, CEO: «exevo pan con la H y que vaya comiendo de la mochila cuando la food baje de 15 min»): BEST MAGE lee «Food mm:ss»
+//   en Skills; si < 15 min → H (exevo pan) y come: clic derecho en un objeto de comida de la mochila (lo reconoce por su nombre: ham, meat, fish…).
 (() => {
-  const VER = '2.6.0';
+  const VER = '2.7.0';
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   const BASE = {
@@ -25,9 +27,9 @@
   };
   const CHARS = { 'Lady Flow': JSON.parse(JSON.stringify(BASE)), 'Don Rascaditas': JSON.parse(JSON.stringify(BASE)) };
 
-  const KC = { F1: 112, F2: 113, F3: 114, F4: 115, F5: 116, F6: 117, F7: 118, F8: 119, F9: 120, F10: 121, F11: 122, F12: 123 };
+  const KC = { H: 72, F1: 112, F2: 113, F3: 114, F4: 115, F5: 116, F6: 117, F7: 118, F8: 119, F9: 120, F10: 121, F11: 122, F12: 123 };
   const press = k => {
-    const o = k === 'Numpad0' ? { key: '0', code: 'Numpad0', keyCode: 96, which: 96, location: 3, bubbles: true, cancelable: true, view: window }
+    const o = k === 'H' ? { key: 'h', code: 'KeyH', keyCode: 72, which: 72, bubbles: true, cancelable: true, view: window } : k === 'Numpad0' ? { key: '0', code: 'Numpad0', keyCode: 96, which: 96, location: 3, bubbles: true, cancelable: true, view: window }
       : { key: k, code: k, keyCode: KC[k], which: KC[k], bubbles: true, cancelable: true, view: window };
     document.body.dispatchEvent(new KeyboardEvent('keydown', o));
     setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keyup', o)), 40);
@@ -60,6 +62,25 @@
     if (h.v * 100 / h.max <= 60 && m.v >= 40 && cd('yo', 1000, t)) { press('F2'); S.n.gran = (S.n.gran || 0) + 1; return; }
     sio(); runa();
   }
+  const COMIDA = /\b(ham|meat|fish|bread|cheese|apple|banana|carrot|cookie|egg|grape|melon|pumpkin|roll|salmon|mushroom|orange|cherry|blueberr|strawberr|corncob|coconut|mango|tomato|cucumber|dragon ham)\b/i;
+  function comida() {     // minutos de comida que quedan (Skills → Food mm:ss)
+    for (const e of document.querySelectorAll('div,span,td,li')) { if (e.children.length || e.textContent.trim() !== 'Food') continue; const m = (e.parentElement.textContent || '').match(/(\d{1,2}):(\d{2})/); if (m) return +m[1] + m[2] / 60; }
+    return null;
+  }
+  function come() {
+    const cand = [...document.querySelectorAll('[title],[alt],[aria-label],[data-name],[data-item-name]')].filter(e => e.offsetParent && !e.closest('#battle-window') && COMIDA.test(e.getAttribute('title') || e.getAttribute('alt') || e.getAttribute('aria-label') || e.getAttribute('data-name') || e.getAttribute('data-item-name') || ''));
+    const x = cand[0]; if (!x) { S.ult = 'no veo comida en la mochila'; return false; }
+    const r = x.getBoundingClientRect(), o = { bubbles: true, cancelable: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, button: 2, view: window };
+    x.dispatchEvent(new PointerEvent('pointerdown', { ...o, buttons: 2, pointerId: 1, pointerType: 'mouse', isPrimary: true })); x.dispatchEvent(new MouseEvent('mousedown', { ...o, buttons: 2 }));
+    setTimeout(() => { x.dispatchEvent(new PointerEvent('pointerup', { ...o, buttons: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true })); x.dispatchEvent(new MouseEvent('mouseup', { ...o, buttons: 0 })); x.dispatchEvent(new MouseEvent('contextmenu', { ...o, buttons: 0 })); }, 50);
+    S.n.come = (S.n.come || 0) + 1; return true;
+  }
+  function alimenta() {
+    const f = comida(); S.food = f; if (f === null || f >= 15) return;
+    const t = Date.now(), m = bar('mana-bar');
+    if (m && m.v >= 30 && cd('pan', 6000, t)) { press('H'); S.ult = 'exevo pan (food ' + f.toFixed(1) + ' min)'; }
+    if (cd('come', 2500, t)) come();
+  }
   function sio() {
     const m = bar('mana-bar'); if (!m || m.v < SIO_MANA) return;
     const ws = [...document.querySelectorAll('#battle-window .battle-window-target-wrapper')].filter(w => w.offsetParent);
@@ -69,7 +90,7 @@
   }
   function tick() {
     try {
-      if (charName() === 'Best Mage') return mago();
+      if (charName() === 'Best Mage') { try { alimenta(); } catch (e) {} return mago(); }
       const c = CHARS[charName()]; if (!c) return;
       const h = bar('health-bar'), m = bar('mana-bar'); if (!h || h.v <= 0) return;
       const t = Date.now(), pc = h.v * 100 / h.max;
