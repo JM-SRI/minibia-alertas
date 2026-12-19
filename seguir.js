@@ -1,4 +1,7 @@
-// Minibia SEGUIR JM — v2.6.0 (19-12-2026, CEO: «Best Mage en cuanto minimizo ya no sigue; ponle el botón rojo-verde como el resto»).
+// Minibia SEGUIR JM — v2.7.0 (19-12-2026, CEO: «en escaleras donde no se ve lo de arriba, cuando subo no me siguen»).
+//   El juego NO pasa por escaleras al andar con clic (las esquiva), así que «pisar» ahora es con FLECHA: llega a la última casilla
+//   donde la vio (flecha si está al lado, clic si lejos) y da UN PASO CON FLECHA en la dirección por la que se fue Lady (recta, no en diagonal).
+// v2.6.0 (19-12-2026, CEO: «Best Mage en cuanto minimizo ya no sigue; ponle el botón rojo-verde como el resto»).
 //   BEST MAGE: 3er botón «Tapada ✗/✓» (como el de Don): comparte la pestaña consigo misma (esta pestaña → Compartir) y así Chrome la sigue pintando tapada.
 // v2.5.0 (19-12-2026, CEO: «voy a ir con Lady caminando; aprende lo que ha hecho en cada escalera; haré todo el viaje una vez y así sabes ir siempre»).
 //   LADY: botón «⏺ GRABAR VIAJE» (abajo a la derecha, empieza OFF). ON: compara el minimapa cada 120 ms con el anterior para saber cuántas casillas
@@ -26,7 +29,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '2.6.0';
+  const VER = '2.7.0';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', SEGUIDORES = { 'Don Rascaditas': { pega: true }, 'Best Mage': { pega: false, modos: true } }, KEY = '__jmSeguir2On';
   let YO = 'Don Rascaditas';
@@ -74,6 +77,7 @@
 
   let visto = null, dir = { dx: 0, dy: 1 }, busca = null;
   const sg = v => v > 0 ? 1 : v < 0 ? -1 : 0;
+  const flecha = d => { const ax = Math.abs(d.dx) >= Math.abs(d.dy); press(ax ? (d.dx > 0 ? 'ArrowRight' : 'ArrowLeft') : (d.dy > 0 ? 'ArrowDown' : 'ArrowUp')); };
   // ---- memoria de escaleras: huella del minimapa (15x11 alrededor de mí) -> método que funcionó
   const cv = document.createElement('canvas'); cv.width = cv.height = 160; const cx = cv.getContext('2d', { willReadFrequently: true });
   function huella() {
@@ -86,7 +90,7 @@
   const apunta = (k, m) => { if (!k) return; MEM[k] = { m, d: busca ? busca.d : dir, n: ((MEM[k] || {}).n || 0) + 1 }; try { localStorage.setItem('__jmEscaleras', JSON.stringify(MEM)); } catch (e) {} S.L('APRENDIDO: aquí es «' + m + '» (' + Object.keys(MEM).length + ' sitios sabidos)'); };
   const NOM = { pisar: 'pisar (flecha/encima)', mano: 'clic derecho (escalera de mano)', cuerda: 'cuerda F5 (agujero marrón)', lado: 'de lado' };
   function haz(m, d, l) {
-    if (m === 'pisar') casilla(d.dx, d.dy);
+    if (m === 'pisar') flecha(d);
     else if (m === 'mano') { casilla(d.dx, d.dy, true); setTimeout(() => casilla(0, 0, true), 600); }
     else if (m === 'cuerda') { press('F5'); setTimeout(() => casilla(d.dx, d.dy), 250); setTimeout(() => { press('F5'); setTimeout(() => casilla(0, 0), 250); }, 1200); }
     else if (m === 'lado') casilla(l[0], l[1]);
@@ -99,7 +103,10 @@
       // 1) voy a donde la vi (si no estaba encima). Luego miro si este sitio ya lo conozco.
       const k = huella();
       busca = { t, f: 0, d: { ...dir }, k, ult: null, tu: 0 }; S.n.esc++;
-      if (visto.dx || visto.dy) { casilla(visto.dx, visto.dy); busca.t = t + 1200; S.L('Lady desaparece → voy a su última casilla (' + visto.dx + ',' + visto.dy + ')'); }
+      if (visto.dx || visto.dy) {
+        if (Math.abs(visto.dx) <= 1 && Math.abs(visto.dy) <= 1) { flecha({ dx: visto.dx, dy: visto.dy }); busca.t = t + 450; }
+        else { casilla(visto.dx, visto.dy); busca.t = t + 1500; }
+        S.L('Lady desaparece → voy a su última casilla (' + visto.dx + ',' + visto.dy + ')'); }
       const sab = k && MEM[k];
       if (sab) { busca.sabe = sab.m; S.L('este sitio lo conozco: «' + (NOM[sab.m] || sab.m) + '» (' + sab.n + ' veces)'); setTimeout(() => { if (busca) haz(sab.m, sab.d || busca.d, sab.m === 'lado' ? [sab.d.dx, sab.d.dy] : null); }, visto.dx || visto.dy ? 1300 : 0); }
       visto = null; return;
@@ -128,7 +135,7 @@
       else if (!busca.ult) apunta(busca.k, 'pisar');           // la alcanzó solo yendo a su casilla = se baja pisando
     }
     busca = null;
-    if (o.dx || o.dy) dir = { dx: sg(o.dx), dy: sg(o.dy) };     // hacia dónde se ha ido Lady
+    if (o.dx || o.dy) dir = Math.abs(o.dx) >= Math.abs(o.dy) ? { dx: sg(o.dx), dy: 0 } : { dx: 0, dy: sg(o.dy) };   // hacia dónde se ha ido Lady (recto)
     visto = { dx: o.dx, dy: o.dy, t: Date.now() };
     if (modo() === 'distancia') {                                 // Best Mage cazando: 2-3 casillas detrás, nunca encima
       const d = Math.max(Math.abs(o.dx), Math.abs(o.dy));
