@@ -1,4 +1,5 @@
-// Minibia SEGUIR JM — v2.8.0 (19-12-2026, CEO: «si ves una escalera donde acaba de desaparecer Lady, que la suban»).
+// Minibia SEGUIR JM — v2.9.0 (19-12-2026, CEO: «Rascaditas sigue persiguiendo»): Don SOLO pega a bichos que se llamen «Dragon». Por el camino no ataca nada.
+// v2.8.0 (19-12-2026, CEO: «si ves una escalera donde acaba de desaparecer Lady, que la suban»).
 //   Al perderla prueba las 4 direcciones CON FLECHA (primero por donde iba Lady, luego izquierda, derecha y atrás), 1,5 s cada una.
 //   Si el paso le movió (el minimapa cambió) y Lady sigue sin aparecer, VUELVE con la flecha contraria antes de probar la siguiente.
 //   Las de lado ya no son con clic (el clic esquiva escaleras). Después: clic derecho (escalera de mano) y cuerda.
@@ -33,7 +34,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '2.8.0';
+  const VER = '2.9.0';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', SEGUIDORES = { 'Don Rascaditas': { pega: true }, 'Best Mage': { pega: false, modos: true } }, KEY = '__jmSeguir2On';
   let YO = 'Don Rascaditas';
@@ -69,7 +70,7 @@
   function pita() { try { const a = new AudioContext(), g = a.createGain(); g.gain.value = 0.15; g.connect(a.destination); [0, 0.35].forEach(d => { const os = a.createOscillator(); os.frequency.value = 740; os.connect(g); os.start(a.currentTime + d); os.stop(a.currentTime + d + 0.2); }); } catch (e) {} }
 
   function pegar() {
-    const ms = battle().filter(w => !esJugador(w)); if (!ms.length) return;
+    const ms = battle().filter(w => !esJugador(w) && /dragon/i.test(nm(w))); if (!ms.length) return;
     const tg = ms.find(w => /red/i.test(w.style.border || ''));
     if (tg) { const pc = pcOf(tg); if (pc > 0 && pc <= 25 && cd('hmm', 2000)) { press('F8'); S.n.hmm++; S.L('HMM F8 → ' + nm(tg) + ' al ' + pc + '%'); } }
     const herido = ms.slice().sort((a, b) => pcOf(a) - pcOf(b))[0];
