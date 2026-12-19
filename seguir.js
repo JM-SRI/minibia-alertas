@@ -1,4 +1,8 @@
-// Minibia SEGUIR JM — v2.7.0 (19-12-2026, CEO: «en escaleras donde no se ve lo de arriba, cuando subo no me siguen»).
+// Minibia SEGUIR JM — v2.8.0 (19-12-2026, CEO: «si ves una escalera donde acaba de desaparecer Lady, que la suban»).
+//   Al perderla prueba las 4 direcciones CON FLECHA (primero por donde iba Lady, luego izquierda, derecha y atrás), 1,5 s cada una.
+//   Si el paso le movió (el minimapa cambió) y Lady sigue sin aparecer, VUELVE con la flecha contraria antes de probar la siguiente.
+//   Las de lado ya no son con clic (el clic esquiva escaleras). Después: clic derecho (escalera de mano) y cuerda.
+// v2.7.0 (19-12-2026, CEO: «en escaleras donde no se ve lo de arriba, cuando subo no me siguen»).
 //   El juego NO pasa por escaleras al andar con clic (las esquiva), así que «pisar» ahora es con FLECHA: llega a la última casilla
 //   donde la vio (flecha si está al lado, clic si lejos) y da UN PASO CON FLECHA en la dirección por la que se fue Lady (recta, no en diagonal).
 // v2.6.0 (19-12-2026, CEO: «Best Mage en cuanto minimizo ya no sigue; ponle el botón rojo-verde como el resto»).
@@ -29,7 +33,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '2.7.0';
+  const VER = '2.8.0';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', SEGUIDORES = { 'Don Rascaditas': { pega: true }, 'Best Mage': { pega: false, modos: true } }, KEY = '__jmSeguir2On';
   let YO = 'Don Rascaditas';
@@ -90,11 +94,15 @@
   const apunta = (k, m) => { if (!k) return; MEM[k] = { m, d: busca ? busca.d : dir, n: ((MEM[k] || {}).n || 0) + 1 }; try { localStorage.setItem('__jmEscaleras', JSON.stringify(MEM)); } catch (e) {} S.L('APRENDIDO: aquí es «' + m + '» (' + Object.keys(MEM).length + ' sitios sabidos)'); };
   const NOM = { pisar: 'pisar (flecha/encima)', mano: 'clic derecho (escalera de mano)', cuerda: 'cuerda F5 (agujero marrón)', lado: 'de lado' };
   function haz(m, d, l) {
-    if (m === 'pisar') flecha(d);
+    if (m === 'pisar') paso(d);
     else if (m === 'mano') { casilla(d.dx, d.dy, true); setTimeout(() => casilla(0, 0, true), 600); }
     else if (m === 'cuerda') { press('F5'); setTimeout(() => casilla(d.dx, d.dy), 250); setTimeout(() => { press('F5'); setTimeout(() => casilla(0, 0), 250); }, 1200); }
-    else if (m === 'lado') casilla(l[0], l[1]);
+    else if (m === 'lado') paso({ dx: l[0], dy: l[1] });
     busca.ult = m; busca.tu = Date.now(); S.L('pruebo ' + (NOM[m] || m) + (l ? ' (' + l + ')' : ''));
+  }
+  function paso(d) {                     // flecha; si se ha movido y Lady no aparece, vuelve atrás
+    const h0 = huella(); flecha(d);
+    setTimeout(() => { if (!busca) return; const h1 = huella(); if (h0 && h1 && h1 !== h0) { flecha({ dx: -d.dx, dy: -d.dy }); S.L('no era escalera → vuelvo'); } }, 700);
   }
   function perdida() {
     const t = Date.now();
@@ -114,12 +122,12 @@
     const dt = t - busca.t, d = busca.d;
     if (dt < 0) return;
     // orden sin aprender: pisar → clic derecho → cuerda → lados → pitido (si lo sabía, empieza por lo sabido y sigue con el resto)
-    const PLAN = ['pisar', 'mano', 'cuerda', 'lado', 'lado', 'lado', 'lado'];
-    const LADOS = [[d.dy, -d.dx], [-d.dy, d.dx], [d.dx, d.dy], [-d.dx, -d.dy]];
+    const PLAN = ['pisar', 'lado', 'lado', 'lado', 'mano', 'cuerda'];
+    const LADOS = [null, [d.dy, -d.dx], [-d.dy, d.dx], [-d.dx, -d.dy]];
     const espera = busca.sabe ? 3000 : 0;
-    if (busca.f < PLAN.length && dt > espera + busca.f * 3000) {
-      const m = PLAN[busca.f], l = m === 'lado' ? LADOS[busca.f - 3] : null; busca.f++;
-      if (m === busca.sabe && busca.f <= 3) return;
+    if (busca.f < PLAN.length && dt > espera + busca.f * 1500) {
+      const m = PLAN[busca.f], l = m === 'lado' ? LADOS[busca.f] : null; busca.f++;
+      if (m === busca.sabe && m !== 'lado') return;
       haz(m, d, l); if (l) busca.lado = { dx: l[0], dy: l[1] };
     }
     else if (busca.f >= PLAN.length && !busca.pito && dt > 25000) { busca.pito = 1; pita(); S.L('⚠ 25 s sin ver a Lady → me quedo quieto, ven a por mí'); }
