@@ -16,13 +16,15 @@
 // v2.6.0 (19-12-2026, CEO): BEST MAGE con maná ≥ 1200 → F1 adori gran (hace HMM) cada 2 s, siempre (en caza y fuera). Va DESPUÉS de escudo, su vida y el sio.
 // v2.7.0 (19-12-2026, CEO: «exevo pan con la H y que vaya comiendo de la mochila cuando la food baje de 15 min»): BEST MAGE lee «Food mm:ss»
 //   en Skills; si < 15 min → H (exevo pan) y come: clic derecho en un objeto de comida de la mochila (lo reconoce por su nombre: ham, meat, fish…).
+// v2.8.0 (19-12-2026, CEO: «venimos full de mana fluids; life fluid nada, que solamente nos cure este señor»): KNIGHTS SIN life fluid.
+//   Siguen con exura ≤70% (su propio maná) y UH ≤30% (emergencia). BEST MAGE: sio al knight que baje del 80% (antes 50%).
 (() => {
-  const VER = '2.7.0';
+  const VER = '2.8.0';
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   const BASE = {
     uh:    { key: 'F9', pc: 30 },               // UH con vida ≤ 30%
-    fluid: { key: 'F2', falta: 100 },           // life fluid cuando faltan ≥ 100 de vida (todo el rato)
+    fluid: null,                                // SIN life fluid (CEO 19-12: cura Best Mage)
     exura: { key: 'F3', pc: 70, mana: 20 },     // exura ≤ 70% (su maná solo sirve para esto)
   };
   const CHARS = { 'Lady Flow': JSON.parse(JSON.stringify(BASE)), 'Don Rascaditas': JSON.parse(JSON.stringify(BASE)) };
@@ -47,7 +49,7 @@
   const S = window.__jmCura = { VER, CHARS, last: {}, n: { fluid: 0, exura: 0, utani: 0, uh: 0 }, err: null };
   const cd = (k, ms, t) => { if (t - (S.last[k] || 0) < ms) return false; S.last[k] = t; return true; };
 
-  const SIO = { 'Lady Flow': 'F7', 'Don Rascaditas': 'F8' }, SIO_PC = 50, SIO_MANA = 70;
+  const SIO = { 'Lady Flow': 'F7', 'Don Rascaditas': 'F8' }, SIO_PC = 80, SIO_MANA = 70;
   let hpAnt = null;
   function mago() {
     const h = bar('health-bar'), m = bar('mana-bar'); if (!h || h.v <= 0 || !m) return;
