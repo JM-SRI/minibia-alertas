@@ -1,4 +1,6 @@
-// Minibia SEGUIR JM — v3.5.1 (19-12-2026, CEO: «está muy separado»): Best Mage vuelve a 2-3 casillas de Lady; se aparta del dragon solo sin pasar de 4.
+// Minibia SEGUIR JM — v3.6.0 (19-12-2026, CEO: «sí, móntalo»): BEST MAGE en A DISTANCIA se pone DETRÁS de Lady, al lado CONTRARIO
+//   del dragon más cercano a ella (Lady en medio): objetivo = Lady + 2·dirección(Lady − dragon). Sin dragon: 2-3 casillas como antes.
+// v3.5.1 (19-12-2026, CEO: «está muy separado»): Best Mage vuelve a 2-3 casillas de Lady; se aparta del dragon solo sin pasar de 4.
 // v3.5.0 (19-12-2026, CEO: «te están dando los hits los cave dragon, aprende a ir un poquito más apartado»):
 //   BEST MAGE en A DISTANCIA: se queda a 4-5 casillas de Lady (antes 2-3) y si un dragon está a 2 casillas o menos de él, se APARTA un paso
 //   (flecha en dirección contraria al dragon), sin alejarse más de 7 de Lady.
@@ -56,7 +58,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '3.5.1';
+  const VER = '3.6.0';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', SEGUIDORES = { 'Don Rascaditas': { pega: true }, 'Best Mage': { pega: false, modos: true } }, KEY = '__jmSeguir2On';
   let YO = 'Don Rascaditas';
@@ -155,6 +157,15 @@
     else if (busca.f >= PLAN.length && !busca.pito && dt > 25000) { busca.pito = 1; pita(); S.L('⚠ 25 s sin ver a Lady → me quedo quieto, ven a por mí'); }
   }
 
+  function dragonDeLady(o) {   // el dragon más cercano a LADY (en casillas respecto a mí), si está a ≤ 4 de ella
+    const cw = document.getElementById('canvas-id'), sc = document.getElementById('screen'); if (!cw || !sc) return null;
+    const T = sc.getBoundingClientRect().width / 15;
+    const all = [...cw.querySelectorAll('div,span')].filter(e => !e.children.length && e.offsetParent && e.textContent.trim().length < 30);
+    const a = all.find(e => e.textContent.trim() === YO); if (!a) return null; const ra = a.getBoundingClientRect();
+    let b = null;
+    for (const e of all) { if (!/dragon/i.test(e.textContent)) continue; const r = e.getBoundingClientRect(); const dx = Math.round((r.x + r.width / 2 - ra.x - ra.width / 2) / T), dy = Math.round((r.y - ra.y) / T), dist = Math.max(Math.abs(dx - o.dx), Math.abs(dy - o.dy)); if (dist <= 4 && (!b || dist < b.dist)) b = { dx, dy, dist }; }
+    return b;
+  }
   function dragonCerca() {   // el dragon más cercano a MÍ, en casillas (por su etiqueta de nombre)
     const cw = document.getElementById('canvas-id'), sc = document.getElementById('screen'); if (!cw || !sc) return null;
     const T = sc.getBoundingClientRect().width / 15;
@@ -180,6 +191,12 @@
       const d = Math.max(Math.abs(o.dx), Math.abs(o.dy));
       const dr = dragonCerca();
       if (dr && dr.dist <= 1 && d <= 3 && cd('aparta', 600)) { flecha({ dx: -sg(dr.dx) || (Math.random() < .5 ? 1 : -1) * (dr.dy ? 1 : 0), dy: -sg(dr.dy) }); S.n.aparta = (S.n.aparta || 0) + 1; S.L('me aparto del dragon (' + dr.dx + ',' + dr.dy + ')'); return; }
+      const dl = dragonDeLady(o);
+      if (dl) {
+        const tx = o.dx + 2 * sg(o.dx - dl.dx), ty = o.dy + 2 * sg(o.dy - dl.dy);
+        if (Math.max(Math.abs(tx), Math.abs(ty)) > 0 && cd('detras', 800)) { casilla(tx, ty); S.n.detras = (S.n.detras || 0) + 1; }
+        return;
+      }
       if (d > 3 && cd('clic', 600)) { casilla(o.dx - 2 * sg(o.dx), o.dy - 2 * sg(o.dy)); S.n.clic++; }
       return;
     }
