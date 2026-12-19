@@ -47,8 +47,10 @@
 // v3.3.2 (19-12-2026, CEO: «si Best Mage tiene menos de 300, exura gran para él»): F2 con vida < 300 (o ≤ 60%), ANTES del escudo y del sio.
 // v3.4.0 (19-12-2026, CEO: «si vemos 2 dragons o más en Battle, los knights tiran HMM con el F8 hasta que quede uno»): KNIGHTS con ≥ 2 dragons
 //   vivos en Battle y un DRAGON marcado → F8 (HMM) cada 2 s. Comparte exhausted con la UH, que va primero. Con 1 dragon, nada.
+// v3.4.1 (19-12-2026, CEO: «Lady se queda pillada»): mientras TÚ andas con las flechas (tecla real pulsada), el bot NO pulsa el exura
+//   salvo que la vida baje de 700: cada F3 sintético cortaba el paso que llevabas. Al soltar la flecha, vuelve a curar normal.
 (() => {
-  const VER = '3.4.0';
+  const VER = '3.4.1';
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   const BASE = {
@@ -76,6 +78,9 @@
     return e ? e.textContent.trim() : '';
   };
 
+  const FLE = new Set();
+  const onK = e => { if (!e.isTrusted || !/^Arrow|^Numpad[1-9]$/.test(e.code || '')) return; if (e.type === 'keydown') FLE.add(e.code); else FLE.delete(e.code); };
+  window.addEventListener('keydown', onK, true); window.addEventListener('keyup', onK, true); window.addEventListener('blur', () => FLE.clear());
   const S = window.__jmCura = { VER, CHARS, last: {}, n: { fluid: 0, exura: 0, utani: 0, uh: 0 }, err: null };
   const cd = (k, ms, t) => { if (t - (S.last[k] || 0) < ms) return false; S.last[k] = t; return true; };
 
@@ -167,7 +172,7 @@
       if (c.uh && h.v <= 400) { if (cd('obj', 1000, t)) { press(c.uh.key); S.n.uh++; } }
       else if (c.fluid && h.max - h.v >= c.fluid.falta) { if (cd('obj', 1000, t)) { press(c.fluid.key); S.n.fluid++; } }
       // el exura va aparte (hechizo): sin parar mientras falte vida
-      if (c.exura && m && h.v < Math.min(900, h.max - 30) && m.v >= c.exura.mana && cd('exura', 1000, t)) { press(c.exura.key); S.n.exura++; }
+      if (c.exura && m && h.v < Math.min(900, h.max - 30) && (!FLE.size || h.v < 700) && m.v >= c.exura.mana && cd('exura', 1000, t)) { press(c.exura.key); S.n.exura++; }
       // varios dragons: HMM (F8) al dragon marcado hasta que quede uno
       if (h.v > 400) {
         const rows = [...document.querySelectorAll('#battle-window .battle-window-target-wrapper')].filter(w => w.offsetParent && /dragon/i.test(w.textContent));
@@ -180,6 +185,6 @@
 
   const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),200)'], { type: 'text/javascript' })));
   w.onmessage = tick;
-  S.stop = () => w.terminate();
+  S.stop = () => { w.terminate(); window.removeEventListener('keydown', onK, true); window.removeEventListener('keyup', onK, true); };
   console.log('[Minibia Curación JM] v' + VER + ' activa');
 })();
