@@ -1,4 +1,7 @@
-// Minibia SEGUIR JM — v2.9.2 (19-12-2026, CEO: «ninguno de los tres ataque a los Demon Skeleton»): en LOS TRES, si el objetivo marcado
+// Minibia SEGUIR JM — v3.0.0 (19-12-2026, CEO: «estás apretando el F1 todo el rato… ataca solo lo que se llame Dragon y el F1 déjalo para siempre»).
+//   (1) En TRÍO (Best Mage a la vista o soy Best Mage) se BLOQUEA todo F1 que pulse un bot (cualquiera: larvas, seguir…). El F1 que pulses tú pasa.
+//   (2) Don ya no usa F1: marca directamente en Battle el dragon más herido.
+// v2.9.2 (19-12-2026, CEO: «ninguno de los tres ataque a los Demon Skeleton»): en LOS TRES, si el objetivo marcado
 //   es un Demon Skeleton (los summons de Best Mage) → ESC. En Don y Best Mage, además, cualquier cosa que no sea dragon → ESC.
 // v2.9.1 (19-12-2026, CEO: «Best Mage está atacando sus propios demon skeleton»): con HMM DRAGONS en ON, si Best Mage
 //   tiene marcado algo que NO es un dragon (sus summons, lo que sea), lo desmarca con ESC al momento. Solo ataca dragones.
@@ -38,7 +41,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '2.9.2';
+  const VER = '3.0.0';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', SEGUIDORES = { 'Don Rascaditas': { pega: true }, 'Best Mage': { pega: false, modos: true } }, KEY = '__jmSeguir2On';
   let YO = 'Don Rascaditas';
@@ -79,8 +82,7 @@
     if (tg) { const pc = pcOf(tg); if (pc > 0 && pc <= 25 && cd('hmm', 2000)) { press('F8'); S.n.hmm++; S.L('HMM F8 → ' + nm(tg) + ' al ' + pc + '%'); } }
     const herido = ms.slice().sort((a, b) => pcOf(a) - pcOf(b))[0];
     if (herido && herido !== tg && (!tg || pcOf(herido) <= pcOf(tg) - 10) && cd('atk', 1500)) {
-      if (!tg && pcOf(herido) >= 100) { press('F1'); S.n.atk++; S.L('ataco al más cercano (' + nm(herido) + ')'); }
-      else { const r = herido.getBoundingClientRect(); clickAt(herido, r.x + r.width / 2, r.y + r.height / 2); S.n.atk++; S.L('al de Lady → ' + nm(herido) + ' al ' + pcOf(herido) + '%'); }
+      { const r = herido.getBoundingClientRect(); clickAt(herido, r.x + r.width / 2, r.y + r.height / 2); S.n.atk++; S.L('al de Lady → ' + nm(herido) + ' al ' + pcOf(herido) + '%'); }
     }
   }
 
@@ -254,6 +256,11 @@
     if (mal && cd('escT', 1200)) { const o = { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true, view: window }; document.body.dispatchEvent(new KeyboardEvent('keydown', o)); setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keyup', o)), 40); S.L('ESC: no ataco a ' + n); }
   }
 
+  // ---- bloqueo del F1 de los bots en trío
+  const trio = () => charName() === 'Best Mage' || battle().some(w => /\bBest Mage\b/.test(w.textContent));
+  const tapaF1 = ev => { if (ev.isTrusted) return; if ((ev.key === 'F1' || ev.code === 'F1' || ev.keyCode === 112) && trio()) { ev.stopImmediatePropagation(); ev.preventDefault(); if (cd('logF1', 5000)) S.L('F1 de un bot bloqueado (trío)'); } };
+  window.addEventListener('keydown', tapaF1, true); window.addEventListener('keyup', tapaF1, true);
+
   let ocupado = false;
   function tick() {
     if (ocupado) return; ocupado = true;
@@ -262,6 +269,6 @@
   }
   const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),200)'], { type: 'text/javascript' })));
   w.onmessage = tick;
-  S.stop = () => { w.terminate(); bt.remove(); hb2.remove(); rb.remove(); vb.remove(); document.removeEventListener('mousedown', onDown, true); document.removeEventListener('keydown', onKey, true); vuelca(); };
+  S.stop = () => { window.removeEventListener('keydown', tapaF1, true); window.removeEventListener('keyup', tapaF1, true); w.terminate(); bt.remove(); hb2.remove(); rb.remove(); vb.remove(); document.removeEventListener('mousedown', onDown, true); document.removeEventListener('keydown', onKey, true); vuelca(); };
   S.L('v' + VER + ' activa'); console.log('[Minibia Seguir JM] v' + VER + ' activa (solo Don)');
 })();
