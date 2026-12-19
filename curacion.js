@@ -24,8 +24,10 @@
 // v2.9.1 (19-12-2026, CEO: «el exura sio cuando estén al 60%, para aprovecharlos»): SIO_PC 80 → 60.
 // v2.9.2 (19-12-2026, CEO: «te estás poniendo el ring of healing, vamos volando; solo por debajo de 800»): el anillo se QUITA en cuanto el maná
 //   pasa de 1000 (antes esperaba al 97% y, con las HMM, nunca llegaba → se quedaba puesto). Al cargar, si hay ≥ 800, Num0 por si estaba puesto.
+// v2.9.3 (19-12-2026): DIAGNÓSTICO de comida en Best Mage: cartelito abajo a la izquierda con cómo pinta el juego los objetos de la mochila
+//   (para enseñarle a reconocer la comida). Solo mira, no toca nada. Se quita en cuanto sepa comer.
 (() => {
-  const VER = '2.9.2';
+  const VER = '2.9.3';
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   const BASE = {
@@ -89,7 +91,16 @@
     setTimeout(() => { x.dispatchEvent(new PointerEvent('pointerup', { ...o, buttons: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true })); x.dispatchEvent(new MouseEvent('mouseup', { ...o, buttons: 0 })); x.dispatchEvent(new MouseEvent('contextmenu', { ...o, buttons: 0 })); }, 50);
     S.n.come = (S.n.come || 0) + 1; return true;
   }
+  let diag = null;
+  function diagnostico() {
+    if (!diag) { diag = document.createElement('div'); diag.style.cssText = 'position:fixed;left:4px;bottom:4px;z-index:2147483646;max-width:620px;font:11px monospace;background:#000c;color:#ff0;padding:4px;white-space:pre-wrap;pointer-events:none'; document.body.appendChild(diag); }
+    const tit = [...document.querySelectorAll('div,span')].find(e => !e.children.length && /^main backpack$/i.test(e.textContent.trim()));
+    let caja = tit; for (let i = 0; i < 4 && caja; i++) caja = caja.parentElement;
+    const items = caja ? [...caja.querySelectorAll('*')].filter(e => e.offsetParent && (e.tagName === 'IMG' || e.tagName === 'CANVAS' || /item|slot|sprite/i.test(e.className || ''))).slice(0, 4) : [];
+    diag.textContent = 'COMIDA v' + VER + ' · food=' + (S.food == null ? '?' : S.food.toFixed(1)) + ' · veo=' + JSON.stringify(S.comidaVista || []) + '\n' + (items.length ? items.map(e => e.outerHTML.slice(0, 150)).join('\n') : 'no encuentro la Main Backpack');
+  }
   function alimenta() {
+    try { if (cd('diag', 3000, Date.now())) diagnostico(); } catch (e) {}
     const f = comida(); S.food = f; if (f === null || f >= 15) return;
     const t = Date.now(), m = bar('mana-bar');
     if (m && m.v >= 30 && cd('pan', 6000, t)) { press('H'); S.ult = 'exevo pan (food ' + f.toFixed(1) + ' min)'; }
