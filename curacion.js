@@ -61,8 +61,11 @@
 //   así la runa nunca les quita el turno a la UH.
 // v3.7.0 (19-12-2026, CEO: «me da igual el coste»): KNIGHTS con vida ≤ 550 → COMBO UH (F9) + life fluid (F2) a la vez, cada segundo
 //   (el fluid va con su propio contador). BEST MAGE: sio al 85% y mana fluid con < 900 cazando.
+// v3.8.0 (20-12-2026, CEO: blue djinns): mass healing y HMM de knights cuentan también DJINNS (Blue/Green Djinn, Marid, Efreet).
+//   Full defense sigue siendo solo con ≥ 2 dragons; con djinns, full attack.
 (() => {
-  const VER = '3.7.0';
+  const VER = '3.8.0';
+  const MALO = /dragon|djinn|marid|efreet/i;
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   const BASE = {
@@ -171,10 +174,10 @@
     let peor = null;
     for (const w of ws) { const n = Object.keys(SIO).find(k => w.textContent.includes(k)); if (!n) continue; const hb = w.querySelector('.battle-window-target-stats-bar.health'); const pc = hb ? parseFloat(hb.style.width) : NaN; if (pc > 0 && pc <= SIO_PC && (!peor || pc < peor.pc)) peor = { n, pc }; }
     S.alguienMal = !!peor;
-    const vivos = ws.filter(w => /dragon/i.test(w.textContent) && !Object.keys(SIO).some(k => w.textContent.includes(k))).filter(w => { const b = w.querySelector('.battle-window-target-stats-bar.health'); return !b || parseFloat(b.style.width) > 0; }).length;
+    const vivos = ws.filter(w => MALO.test(w.textContent) && !Object.keys(SIO).some(k => w.textContent.includes(k))).filter(w => { const b = w.querySelector('.battle-window-target-stats-bar.health'); return !b || parseFloat(b.style.width) > 0; }).length;
     if (vivos >= 2 && m.v >= 120) {
       const pcs = ws.map(w => { const n = Object.keys(SIO).find(k => w.textContent.includes(k)); if (!n) return 101; const hb = w.querySelector('.battle-window-target-stats-bar.health'); return hb ? parseFloat(hb.style.width) : 101; });
-      if (Math.min(...pcs) <= 90 && cd('sio', 1000, Date.now())) { press('NumpadAdd'); S.n.masa = (S.n.masa || 0) + 1; S.ult = 'MASS HEAL (' + vivos + ' dragons)'; return; }
+      if (Math.min(...pcs) <= 90 && cd('sio', 1000, Date.now())) { press('NumpadAdd'); S.n.masa = (S.n.masa || 0) + 1; S.ult = 'MASS HEAL (' + vivos + ' bichos)'; return; }
     }
     if (peor && cd('sio', 1000, Date.now())) { press(SIO[peor.n]); S.n.sio = (S.n.sio || 0) + 1; S.ult = 'sio ' + peor.n + ' al ' + peor.pc + '%'; }
   }
@@ -199,16 +202,16 @@
       const h = bar('health-bar'), m = bar('mana-bar'); if (!h || h.v <= 0) return;
       const t = Date.now(), pc = h.v * 100 / h.max;
       // objetos (UH y fluid) comparten exhausted: uno por segundo, el UH primero si la vida está baja
-      const nDr = dragonesVivos(); defensa(nDr, t);
+      const nDr = dragonesVivos(); defensa(nDr || ([...document.querySelectorAll('#battle-window .battle-window-target-wrapper')].some(w => w.offsetParent && MALO.test(w.textContent)) ? 1 : 0), t);
       if (c.uh && h.v <= 550) { if (cd('obj', 1000, t)) { press(c.uh.key); S.n.uh++; } if (cd('lfluid', 1000, t)) setTimeout(() => { press('F2'); S.n.fluid++; }, 150); }
       // el exura va aparte (hechizo): sin parar mientras falte vida
       if (c.exura && m && h.v < Math.min(900, h.max - 30) && (!FLE.size || h.v < 700) && m.v >= c.exura.mana && cd('exura', 1000, t)) { press(c.exura.key); S.n.exura++; }
       // varios dragons: HMM (F8) al dragon marcado hasta que quede uno
       if (h.v > 700) {
-        const rows = [...document.querySelectorAll('#battle-window .battle-window-target-wrapper')].filter(w => w.offsetParent && /dragon/i.test(w.textContent));
+        const rows = [...document.querySelectorAll('#battle-window .battle-window-target-wrapper')].filter(w => w.offsetParent && MALO.test(w.textContent));
         const vivos = rows.filter(w => { const b = w.querySelector('.battle-window-target-stats-bar.health'); return !b || parseFloat(b.style.width) > 0; });
         const marcado = vivos.find(w => /red/i.test(w.style.border || ''));
-        if (vivos.length >= 2 && marcado && cd('obj', 2000, t)) { press('F8'); S.n.hmm = (S.n.hmm || 0) + 1; S.ult = 'HMM (F8): ' + vivos.length + ' dragons'; }
+        if (vivos.length >= 2 && marcado && cd('obj', 2000, t)) { press('F8'); S.n.hmm = (S.n.hmm || 0) + 1; S.ult = 'HMM (F8): ' + vivos.length + ' bichos'; }
       }
     } catch (e) { S.err = String(e); }
   }
