@@ -1,4 +1,5 @@
-// Minibia SEGUIR JM — v3.14.0 (20-12-2026, CEO: «que Don ataque a todo lo que vea en Battle, y que no persiga»):
+// Minibia SEGUIR JM — v3.14.1: mismo código, publicado para que Best Mage (actualizador viejo) lo recoja.
+// v3.14.0 (20-12-2026, CEO: «que Don ataque a todo lo que vea en Battle, y que no persiga»):
 //   · DON ataca todo lo de Battle MENOS jugadores, NPC y Demon Skeletons. Si un bicho no baja de vida en 5 s (no llega), prueba con otro.
 //   · ⛔ Los jugadores salen «LVL 48 [ED]» y esJugador solo conocía «[48]»: corregido para los tres.
 //   · DON y BEST MAGE siempre en STAND. En trío se apaga la caza de scarabs de Don (era ella la que ponía Chase).
@@ -86,7 +87,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '3.14.0';
+  const VER = '3.14.1';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', SEGUIDORES = { 'Don Rascaditas': { pega: true }, 'Best Mage': { pega: false, modos: true } }, KEY = '__jmSeguir2On';
   let YO = 'Don Rascaditas';
