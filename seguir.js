@@ -1,4 +1,6 @@
-// Minibia SEGUIR JM — v3.14.1: mismo código, publicado para que Best Mage (actualizador viejo) lo recoja.
+// Minibia SEGUIR JM — v3.15.0 (20-12-2026, CEO: «que ataque a todo ya»): LOS TRES atacan todo lo de Battle menos jugadores, NPC y Demon Skeletons.
+//   Best Mage tira HMM a todo y se aparta de todo. Lady: el bot solo marca si no tienes nada marcado, y antes pone Stand para que no la arrastre.
+// v3.14.1: mismo código, publicado para que Best Mage (actualizador viejo) lo recoja.
 // v3.14.0 (20-12-2026, CEO: «que Don ataque a todo lo que vea en Battle, y que no persiga»):
 //   · DON ataca todo lo de Battle MENOS jugadores, NPC y Demon Skeletons. Si un bicho no baja de vida en 5 s (no llega), prueba con otro.
 //   · ⛔ Los jugadores salen «LVL 48 [ED]» y esJugador solo conocía «[48]»: corregido para los tres.
@@ -87,7 +89,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '3.14.1';
+  const VER = '3.15.0';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', SEGUIDORES = { 'Don Rascaditas': { pega: true }, 'Best Mage': { pega: false, modos: true } }, KEY = '__jmSeguir2On';
   let YO = 'Don Rascaditas';
@@ -126,7 +128,9 @@
   const vidaYo = () => { const e = document.querySelector('#health-bar .percentage'), m = e && e.textContent.match(/(\d+)\s*\/\s*(\d+)/); return m ? +m[1] : 0; };
   const NPCS = /^(Melchior|Alesar|Yaman|Baa'?leal|Malor|Gabel|Bo'?ques|Fa'?hradin|Haroun|Nah'?Bob|Umar|Ubaid|Rata'?mari|Sandra|Chrystal|Frederik|Jack Fate)$/i;
   // a quién puede atacar el bot de este personaje
-  const esObj = w => { const n = nm(w); if (!n || esJugador(w) || /demon skeleton/i.test(n)) return false; if (MALO.test(n)) return true; return charName() === 'Don Rascaditas' && !/LVL\s*\d/i.test(w.textContent) && !NPCS.test(n); };
+  const esObj = w => { const n = nm(w); if (!n || esJugador(w) || /demon skeleton/i.test(n)) return false; if (MALO.test(n)) return true; return !/LVL\s*\d/i.test(w.textContent) && !NPCS.test(n); };
+  let malosT = 0, malosN = new Set();
+  const esMalo = t => { t = t.trim(); if (!t) return false; const n = Date.now(); if (n - malosT > 250) { malosT = n; malosN = new Set(battle().filter(esObj).map(nm)); } return malosN.has(t); };   // etiqueta en pantalla = bicho atacable de Battle
   function quietoParado() { const a = document.querySelector('button.chase-mode-btn.active'); if (a && /^Stand/.test(a.title)) return; const b = document.querySelector('button.chase-mode-btn[title^="Stand"]'); if (b) { b.click(); S.L('modo STAND (no perseguir)'); } }
   function liberaDon() { const d = window.__DR; if (!d) return; try { if (d.stop) d.stop(); } catch (e) {} try { Object.defineProperty(d, 'worker', { configurable: true, get() { return {}; }, set(w) { w.terminate(); } }); } catch (e) {} window.__DR = null; S.L('en trío: caza de scarabs de Don apagada'); }
   // GOLPEADOS: aproximado. Cuenta como golpeado si lo he tenido marcado ≥ ms seguidos y le ha bajado la vida mientras tanto.
@@ -153,11 +157,13 @@
   }
 
   function pegaLady() {
-    const rs = battle(), tg = rs.find(w => /red/i.test(w.style.border || '')), ms = rs.filter(w => !esJugador(w) && MALO.test(nm(w)) && pcOf(w) > 0);
+    const rs = battle(), tg = rs.find(w => /red/i.test(w.style.border || '')), ms = rs.filter(w => esObj(w) && pcOf(w) > 0);
     cuentaGolpe(ms, tg, 2500);
-    if (tg && (tg !== S.botTg || !DJINN.test(nm(tg)))) return;      // lo que marcas tú (y los dragons) no se cambia
-    const d = tg ? elige(ms, tg) : (ms.find(w => DJINN.test(nm(w)) && !ficha(w).dado) || ms[0]); if (!d || !cd('atkLady', 1200)) return;
-    S.botTg = d;
+    if (tg && tg !== S.botTg) return;      // lo que marcas tú (y los dragons) no se cambia
+    const ya = Date.now(), lib = ms.filter(w => !(ficha(w).skip > ya)); let d = tg ? elige(ms, tg) : (lib.find(w => DJINN.test(nm(w)) && !ficha(w).dado) || lib.find(w => MALO.test(nm(w))) || lib[0]);
+    if (tg && !DJINN.test(nm(tg)) && !(ficha(tg).skip > ya)) d = null;      // solo cambia de bicho si a este no le llega
+    if (!d || !cd('atkLady', 1200)) return;
+    S.botTg = d; quietoParado();
     const r = d.getBoundingClientRect(); clickAt(d, r.x + r.width / 2, r.y + r.height / 2); S.n.atkLady = (S.n.atkLady || 0) + 1; S.L('Lady ataca → ' + nm(d));
   }
   const FLEs = new Set(); const onKs = e => { if (!e.isTrusted || !/^Arrow|^Numpad[1-9]$/.test(e.code || '')) return; e.type === 'keydown' ? FLEs.add(e.code) : FLEs.delete(e.code); };
@@ -250,7 +256,7 @@
     const T = sc.getBoundingClientRect().width / 15;
     const all = [...cw.querySelectorAll('div,span')].filter(e => !e.children.length && e.offsetParent && e.textContent.trim().length < 30);
     const a = all.find(e => e.textContent.trim() === YO); if (!a) return []; const ra = a.getBoundingClientRect();
-    return all.filter(e => MALO.test(e.textContent)).map(e => { const r = e.getBoundingClientRect(); return { dx: Math.round((r.x + r.width / 2 - ra.x - ra.width / 2) / T), dy: Math.round((r.y - ra.y) / T), fuego: /dragon/i.test(e.textContent) }; }).filter(q => Math.max(Math.abs(q.dx), Math.abs(q.dy)) <= 7);
+    return all.filter(e => esMalo(e.textContent)).map(e => { const r = e.getBoundingClientRect(); return { dx: Math.round((r.x + r.width / 2 - ra.x - ra.width / 2) / T), dy: Math.round((r.y - ra.y) / T), fuego: /dragon/i.test(e.textContent) }; }).filter(q => Math.max(Math.abs(q.dx), Math.abs(q.dy)) <= 7);
   }
   function dragonDeLady(o) {   // el dragon más cercano a LADY (en casillas respecto a mí), si está a ≤ 4 de ella
     const cw = document.getElementById('canvas-id'), sc = document.getElementById('screen'); if (!cw || !sc) return null;
@@ -258,7 +264,7 @@
     const all = [...cw.querySelectorAll('div,span')].filter(e => !e.children.length && e.offsetParent && e.textContent.trim().length < 30);
     const a = all.find(e => e.textContent.trim() === YO); if (!a) return null; const ra = a.getBoundingClientRect();
     let b = null;
-    for (const e of all) { if (!MALO.test(e.textContent)) continue; const r = e.getBoundingClientRect(); const dx = Math.round((r.x + r.width / 2 - ra.x - ra.width / 2) / T), dy = Math.round((r.y - ra.y) / T), dist = Math.max(Math.abs(dx - o.dx), Math.abs(dy - o.dy)); if (dist <= 4 && (!b || dist < b.dist)) b = { dx, dy, dist }; }
+    for (const e of all) { if (!esMalo(e.textContent)) continue; const r = e.getBoundingClientRect(); const dx = Math.round((r.x + r.width / 2 - ra.x - ra.width / 2) / T), dy = Math.round((r.y - ra.y) / T), dist = Math.max(Math.abs(dx - o.dx), Math.abs(dy - o.dy)); if (dist <= 4 && (!b || dist < b.dist)) b = { dx, dy, dist }; }
     return b;
   }
   function dragonCerca() {   // el dragon más cercano a MÍ, en casillas (por su etiqueta de nombre)
@@ -267,7 +273,7 @@
     const all = [...cw.querySelectorAll('div,span')].filter(e => !e.children.length && e.offsetParent && e.textContent.trim().length < 30);
     const a = all.find(e => e.textContent.trim() === YO); if (!a) return null; const ra = a.getBoundingClientRect();
     let b = null;
-    for (const e of all) { if (!MALO.test(e.textContent)) continue; const r = e.getBoundingClientRect(); const dx = Math.round((r.x + r.width / 2 - ra.x - ra.width / 2) / T), dy = Math.round((r.y - ra.y) / T), dist = Math.max(Math.abs(dx), Math.abs(dy)); if (!b || dist < b.dist) b = { dx, dy, dist }; }
+    for (const e of all) { if (!esMalo(e.textContent)) continue; const r = e.getBoundingClientRect(); const dx = Math.round((r.x + r.width / 2 - ra.x - ra.width / 2) / T), dy = Math.round((r.y - ra.y) / T), dist = Math.max(Math.abs(dx), Math.abs(dy)); if (!b || dist < b.dist) b = { dx, dy, dist }; }
     return b;
   }
   function seguir() {
@@ -331,14 +337,14 @@
   const hb2 = document.createElement('div');
   hb2.style.cssText = 'position:fixed;right:8px;bottom:40px;z-index:2147483000;font:bold 12px system-ui,sans-serif;padding:4px 10px;border-radius:6px;cursor:pointer;user-select:none;color:#fff;display:none';
   const hmmOn = () => localStorage.getItem(KHMM) === '1';
-  const pintaH = () => { hb2.style.display = charName() === 'Best Mage' ? '' : 'none'; hb2.textContent = '🔮 HMM DRAGONS/DJINNS ' + (hmmOn() ? 'ON' : 'OFF') + (S.n.hmmd ? ' · ' + S.n.hmmd : ''); hb2.style.background = hmmOn() ? '#6b2fb3' : '#555'; };
+  const pintaH = () => { hb2.style.display = charName() === 'Best Mage' ? '' : 'none'; hb2.textContent = '🔮 HMM A TODO ' + (hmmOn() ? 'ON' : 'OFF') + (S.n.hmmd ? ' · ' + S.n.hmmd : ''); hb2.style.background = hmmOn() ? '#6b2fb3' : '#555'; };
   hb2.onclick = () => { localStorage.setItem(KHMM, hmmOn() ? '0' : '1'); S.L('HMM dragons ' + (hmmOn() ? 'ON' : 'OFF')); pintaH(); };
   document.body.appendChild(hb2);
   const pressMul = () => { const o = { key: '*', code: 'NumpadMultiply', keyCode: 106, which: 106, location: 3, bubbles: true, cancelable: true, view: window }; document.body.dispatchEvent(new KeyboardEvent('keydown', o)); setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keyup', o)), 40); };
   function hmmDragons() {
-    const malo = battle().find(w => /red/i.test(w.style.border || '') && !MALO.test(nm(w)));
-    if (malo && cd('esc', 1200)) { const o = { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true, view: window }; document.body.dispatchEvent(new KeyboardEvent('keydown', o)); setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keyup', o)), 40); S.L('desmarco ' + nm(malo) + ' (no es dragon)'); return; }
-    const ds = battle().filter(w => !esJugador(w) && MALO.test(nm(w)) && pcOf(w) > 0); if (!ds.length) return;
+    const malo = battle().find(w => /red/i.test(w.style.border || '') && !esObj(w));
+    if (malo && cd('esc', 1200)) { const o = { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true, view: window }; document.body.dispatchEvent(new KeyboardEvent('keydown', o)); setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keyup', o)), 40); S.L('desmarco ' + nm(malo) + ' (no se ataca)'); return; }
+    const ds = battle().filter(w => esObj(w) && pcOf(w) > 0); if (!ds.length) return;
     const tg = ds.find(w => /red/i.test(w.style.border || ''));
     cuentaGolpe(ds, tg, 1500); const obj = elige(ds, tg);
     if (obj) { if (cd('marca', 1500)) { const r = obj.getBoundingClientRect(); clickAt(obj, r.x + r.width / 2, r.y + r.height / 2); S.L('marco ' + nm(obj) + ' al ' + pcOf(obj) + '%'); } return; }
