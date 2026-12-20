@@ -67,7 +67,7 @@
 // v3.9.0 (20-12-2026): COMIDA — Best Mage estaba a Food 00:00 diciendo «como (comida conocida)»: había aprendido mal el dibujo y le daba
 //   clic en bucle sin tirar exevo pan. Ahora comprueba que la Food SUBE; a los 3 clics sin subir olvida ese dibujo para siempre.
 (() => {
-  const VER = '3.9.1';   // 20-12-2026 (CEO): exura de los knights a <750 (antes 900): se quedaban sin maná por arañazos
+  const VER = '3.9.2';   // sio al 60% (CEO «por debajo del 60% basta») · 20-12-2026 (CEO): exura de los knights a <750 (antes 900): se quedaban sin maná por arañazos
   const MALO = /dragon|djinn|marid|efreet/i;
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
@@ -103,7 +103,7 @@
   const S = window.__jmCura = { VER, CHARS, last: {}, n: { fluid: 0, exura: 0, utani: 0, uh: 0 }, err: null };
   const cd = (k, ms, t) => { if (t - (S.last[k] || 0) < ms) return false; S.last[k] = t; return true; };
 
-  const SIO = { 'Lady Flow': 'F7', 'Don Rascaditas': 'F8' }, SIO_PC = 80, SIO_MANA = 70;
+  const SIO = { 'Lady Flow': 'F7', 'Don Rascaditas': 'F8' }, SIO_PC = 60, SIO_MANA = 70;
   let hpAnt = null;
   function mago() {
     const h = bar('health-bar'), m = bar('mana-bar'); if (!h || h.v <= 0 || !m) return;
