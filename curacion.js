@@ -67,7 +67,7 @@
 // v3.9.0 (20-12-2026): COMIDA — Best Mage estaba a Food 00:00 diciendo «como (comida conocida)»: había aprendido mal el dibujo y le daba
 //   clic en bucle sin tirar exevo pan. Ahora comprueba que la Food SUBE; a los 3 clics sin subir olvida ese dibujo para siempre.
 (() => {
-  const VER = '3.9.0';
+  const VER = '3.9.1';   // 20-12-2026 (CEO): exura de los knights a <750 (antes 900): se quedaban sin maná por arañazos
   const MALO = /dragon|djinn|marid|efreet/i;
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
@@ -216,7 +216,7 @@
       const nDr = dragonesVivos(); defensa(nDr || ([...document.querySelectorAll('#battle-window .battle-window-target-wrapper')].some(w => w.offsetParent && MALO.test(w.textContent)) ? 1 : 0), t);
       if (c.uh && h.v <= 550) { if (cd('obj', 1000, t)) { press(c.uh.key); S.n.uh++; } if (cd('lfluid', 1000, t)) setTimeout(() => { press('F2'); S.n.fluid++; }, 150); }
       // el exura va aparte (hechizo): sin parar mientras falte vida
-      if (c.exura && m && h.v < Math.min(900, h.max - 30) && (!FLE.size || h.v < 700) && m.v >= c.exura.mana && cd('exura', 1000, t)) { press(c.exura.key); S.n.exura++; }
+      if (c.exura && m && h.v < Math.min(750, h.max - 30) && (!FLE.size || h.v < 700) && m.v >= c.exura.mana && cd('exura', 1000, t)) { press(c.exura.key); S.n.exura++; }
       // varios dragons: HMM (F8) al dragon marcado hasta que quede uno
       if (h.v > 700) {
         const rows = [...document.querySelectorAll('#battle-window .battle-window-target-wrapper')].filter(w => w.offsetParent && MALO.test(w.textContent));
