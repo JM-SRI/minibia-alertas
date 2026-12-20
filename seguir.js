@@ -98,7 +98,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '3.18.0';
+  const VER = '3.18.1';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', SEGUIDORES = { 'Don Rascaditas': { pega: true }, 'Best Mage': { pega: false, modos: true } }, KEY = '__jmSeguir2On';
   let YO = 'Don Rascaditas';
@@ -498,7 +498,7 @@
   document.body.appendChild(vbt); document.addEventListener('mousedown', manoV, true); document.addEventListener('keydown', manoV, true);
 
   // ---- LOOT LIST del juego
-  const LOOT_V = 1, LOOT_SI = ['ice rapier', 'violet gem', 'green gem', 'red gem', 'vampire shield', 'black pearl', 'guardian shield', 'small ruby', 'demon horn'], LOOT_NO = ['dark armor', 'dark shield'];
+  const LOOT_V = 2, LOOT_SI = ['ice rapier', 'violet gem', 'green gem', 'red gem', 'vampire shield', 'black pearl', 'guardian shield', 'small ruby', 'demon horn', 'life ring'], LOOT_NO = ['dark armor', 'dark shield'];
   let lootVa = false, lootInt = 0; const KL = () => '__jmLoot_' + charName();
   const espera = ms => new Promise(r => setTimeout(r, ms));
   async function hasta(f, ms) { const t = Date.now(); for (;;) { const v = f(); if (v) return v; if (Date.now() - t > ms) return null; await espera(100); } }
