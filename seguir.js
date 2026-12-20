@@ -1,4 +1,6 @@
-// Minibia SEGUIR JM — v3.17.0 (20-12-2026, CEO: «no están atacando nada, son muy lentos, que den vueltas por aquí y grábalo»):
+// Minibia SEGUIR JM — v3.18.0 (20-12-2026, CEO): LOOT de vampires y demon skeletons en los tres. Marca una sola vez LOOT_SI en la Loot List del juego
+//   (Settings > Automations > Loot List) y desmarca LOOT_NO; no toca lo demás que ya hubiera. Espera a no tener bichos ni teclas. Para repetir: subir LOOT_V.
+// v3.17.0 (20-12-2026, CEO: «no están atacando nada, son muy lentos, que den vueltas por aquí y grábalo»):
 //   · ATAQUE: primero el bicho que tienen PEGADO; si el marcado no está al lado y hay otro que sí, cambia en 0,8 s (antes 5 s). Marcar: 0,35 s (antes 1,2-1,5).
 //   · VUELTAS (Lady): mientras él camina guarda solo un punto cada ~10 casillas (trozo de minimapa 41×41). Botón «VUELTAS»: recorre esos puntos ida y
 //     vuelta clicando el minimapa. Se para con bichos cerca, vida <60%, si falta Don/Best Mage, o 8 s si él toca flechas/clic. Se APAGA si no reconoce
@@ -96,7 +98,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '3.17.0';
+  const VER = '3.18.0';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', SEGUIDORES = { 'Don Rascaditas': { pega: true }, 'Best Mage': { pega: false, modos: true } }, KEY = '__jmSeguir2On';
   let YO = 'Don Rascaditas';
@@ -495,6 +497,44 @@
   vbt.onclick = () => { if (vueltasOn()) apagaV(''); else { const V = puntosV(); localStorage.setItem(KVON, '1'); Object.assign(P, { i: V.p.length - 1, dir: -1, mano: 0, clic: 0, t0: 0, perdido: 0, atasco: 0, caza: 0, falta: 0, txt: 'empiezo' }); S.L('VUELTAS ON'); } pintaVu(); };
   document.body.appendChild(vbt); document.addEventListener('mousedown', manoV, true); document.addEventListener('keydown', manoV, true);
 
+  // ---- LOOT LIST del juego
+  const LOOT_V = 1, LOOT_SI = ['ice rapier', 'violet gem', 'green gem', 'red gem', 'vampire shield', 'black pearl', 'guardian shield', 'small ruby', 'demon horn'], LOOT_NO = ['dark armor', 'dark shield'];
+  let lootVa = false, lootInt = 0; const KL = () => '__jmLoot_' + charName();
+  const espera = ms => new Promise(r => setTimeout(r, ms));
+  async function hasta(f, ms) { const t = Date.now(); for (;;) { const v = f(); if (v) return v; if (Date.now() - t > ms) return null; await espera(100); } }
+  async function filaLoot(n) {
+    const q = document.getElementById('lootlist-search'); q.value = n; q.dispatchEvent(new Event('input', { bubbles: true })); q.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, key: 'a' })); await espera(200);
+    return hasta(() => [...document.querySelectorAll('.lootlist-row')].find(r => r.offsetParent && r.dataset.search === n), 1500);
+  }
+  async function ponLoot() {
+    if (lootVa) return; lootVa = true; let mal = [], bien = 0, abierto = false;
+    try {
+      document.getElementById('openSettings').click(); abierto = true;
+      const a = await hasta(() => document.getElementById('settings-open-automations'), 3000); a.click();
+      const tab = await hasta(() => [...document.querySelectorAll('#automations-modal button.auto-tab')].find(b => /Loot List/.test(b.textContent)), 3000); tab.click();
+      await hasta(() => document.getElementById('lootlist-search'), 3000); await espera(500);
+      const todas = [...document.querySelectorAll('.lootlist-letter-btn')].find(b => b.textContent.trim() === 'All'); if (todas) todas.click(); await espera(300);
+      const sel = document.getElementById('lootlist-filter-selected'); if (sel && sel.checked) sel.click();
+      for (const [L, v] of [[LOOT_SI, true], [LOOT_NO, false]]) for (const n of L) { const r = await filaLoot(n), c = r && r.querySelector('.lootlist-cb'); if (c && c.checked !== v) { c.click(); await espera(120); } }
+      for (const n of LOOT_SI) { const r = await filaLoot(n), c = r && r.querySelector('.lootlist-cb'); if (c && c.checked) bien++; else mal.push(n); }      // segunda pasada: comprobar
+      for (const n of LOOT_NO) { const r = await filaLoot(n), c = r && r.querySelector('.lootlist-cb'); if (c && c.checked) mal.push('SIGUE ' + n); }
+      const on = document.getElementById('lootlist-toggle-btn'); if (on && !on.classList.contains('on')) { on.click(); await espera(200); } if (on && !on.classList.contains('on')) mal.push('lista apagada');
+      await filaLoot('').catch(() => {});
+    } catch (e) { mal.push('error ' + String(e.message || e).slice(0, 40)); }
+    if (abierto) for (let k = 0; k < 3; k++) { const x = [...document.querySelectorAll('.modal-x-btn')].find(b => b.offsetParent); if (!x) break; x.click(); await espera(250); }
+    S.loot = 'loot ' + bien + '/' + LOOT_SI.length + (mal.length ? ' FALTA ' + mal.join(', ') : ' ok'); S.L(S.loot);
+    if (!mal.length || ++lootInt >= 3) localStorage.setItem(KL(), LOOT_V + '|' + S.loot);
+    if (charName() === LIDER) { guarda([Date.now(), 'LOOT', S.loot.replace(/[ ,]+/g, '_'), 'A']); vuelca(); }
+    lootVa = false;
+  }
+  function tocaLoot(yo) {
+    const g = localStorage.getItem(KL()) || ''; if (g.split('|')[0] === String(LOOT_V)) { S.loot = g.split('|')[1]; return; }
+    if (lootVa || vueltasOn() || FLEs.size || Date.now() - teclaT < 5000 || battle().some(esObj) || vidaYo() <= 0 || !cd('loot', 8000)) { if (!S.loot) S.loot = 'loot pendiente'; return; }
+    ponLoot();
+  }
+  let teclaT = Date.now(); const tecla = ev => { if (ev.isTrusted) teclaT = Date.now(); };
+  document.addEventListener('keydown', tecla, true); document.addEventListener('mousedown', tecla, true);
+
   function noSummons(yo) {
     const tg = battle().find(w => /red/i.test(w.style.border || '')); if (!tg) return;
     const n = nm(tg), mal = /demon skeleton/i.test(n) || (yo !== LIDER && !esJugador(tg) && !esObj(tg));
@@ -524,12 +564,12 @@
   let ocupado = false;
   function tick() {
     if (ocupado) return; ocupado = true;
-    try { const yo = charName(); if (SEGUIDORES[yo]) YO = yo; if (yo === LIDER || SEGUIDORES[yo]) noSummons(yo); if (yo === LIDER && trio()) { pegaLady(); recula(); } if (yo === LIDER && cd('ver', 300000)) { guarda([Date.now(), 'VER', VER + '_' + ((window.__jmCura || {}).VER || 'sincura'), 'A']); vuelca(); } if (cd('material', 5000)) material(); if (yo === LIDER && window.__LF && cd('libera', 3000) && trio()) libera(); if (S.on && SEGUIDORES[yo]) { if (yo === 'Don Rascaditas' && window.__DR && cd('liberaDon', 3000) && trio()) liberaDon(); if (cd('stand', 3000)) quietoParado(); seguir(); } if (yo === 'Best Mage' && hmmOn()) hmmDragons(); if (cd('pintaH', 1000)) { pintaH(); pintaV(); } if (yo === LIDER) { if (!recOn() && trio() && cd('autoRec', 5000)) rb.onclick(); if (recOn() && cd('grabar', vueltasOn() ? 500 : 1000)) { grabar(); if (trio()) vueltas(); } if (cd('pintaVu', 1000)) pintaVu(); if (recOn() && cd('vista', 2000)) vista(); if (recOn() && cd('dragones', 1000)) { const nd = battle().filter(w => /dragon/i.test(nm(w)) && pcOf(w) > 0).length; if (nd !== G.nd) { guarda([Date.now(), 'DRAGONES', nd + '@' + G.x + '_' + G.y, 'A']); G.nd = nd; } } if (cd('vuelca', 3000)) vuelca(); if (cd('pintaR', 1000)) pintaR(); } if (cd('pinta', 1000)) pinta(); }
+    try { const yo = charName(); if (SEGUIDORES[yo]) YO = yo; if (yo === LIDER || SEGUIDORES[yo]) noSummons(yo); if (yo === LIDER && trio()) { pegaLady(); recula(); } if (yo === LIDER && cd('ver', 300000)) { guarda([Date.now(), 'VER', VER + '_' + ((window.__jmCura || {}).VER || 'sincura'), 'A']); vuelca(); } if (cd('material', 5000)) material(); if ((yo === LIDER || SEGUIDORES[yo]) && cd('tocaLoot', 1000)) tocaLoot(yo); if (yo === LIDER && window.__LF && cd('libera', 3000) && trio()) libera(); if (S.on && SEGUIDORES[yo]) { if (yo === 'Don Rascaditas' && window.__DR && cd('liberaDon', 3000) && trio()) liberaDon(); if (cd('stand', 3000)) quietoParado(); seguir(); } if (yo === 'Best Mage' && hmmOn()) hmmDragons(); if (cd('pintaH', 1000)) { pintaH(); pintaV(); } if (yo === LIDER) { if (!recOn() && trio() && cd('autoRec', 5000)) rb.onclick(); if (recOn() && cd('grabar', vueltasOn() ? 500 : 1000)) { grabar(); if (trio()) vueltas(); } if (cd('pintaVu', 1000)) pintaVu(); if (recOn() && cd('vista', 2000)) vista(); if (recOn() && cd('dragones', 1000)) { const nd = battle().filter(w => /dragon/i.test(nm(w)) && pcOf(w) > 0).length; if (nd !== G.nd) { guarda([Date.now(), 'DRAGONES', nd + '@' + G.x + '_' + G.y, 'A']); G.nd = nd; } } if (cd('vuelca', 3000)) vuelca(); if (cd('pintaR', 1000)) pintaR(); } if (cd('pinta', 1000)) pinta(); }
     catch (e) { S.err = String(e); } finally { ocupado = false; }
   }
   const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),200)'], { type: 'text/javascript' })));
   w.onmessage = tick;
-  S.stop = () => { try { vbt.remove(); document.removeEventListener('mousedown', manoV, true); document.removeEventListener('keydown', manoV, true); pb.remove(); window.removeEventListener('keydown', onKs, true); window.removeEventListener('keyup', onKs, true); } catch (e) {} for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'contextmenu']) window.removeEventListener(t, tapaClic, true); window.removeEventListener('keydown', tapaF1, true); window.removeEventListener('keyup', tapaF1, true); w.terminate(); bt.remove(); hb2.remove(); rb.remove(); vb.remove(); document.removeEventListener('mousedown', onDown, true); document.removeEventListener('keydown', onKey, true); vuelca(); };
+  S.stop = () => { try { vbt.remove(); document.removeEventListener('keydown', tecla, true); document.removeEventListener('mousedown', tecla, true); document.removeEventListener('mousedown', manoV, true); document.removeEventListener('keydown', manoV, true); pb.remove(); window.removeEventListener('keydown', onKs, true); window.removeEventListener('keyup', onKs, true); } catch (e) {} for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'contextmenu']) window.removeEventListener(t, tapaClic, true); window.removeEventListener('keydown', tapaF1, true); window.removeEventListener('keyup', tapaF1, true); w.terminate(); bt.remove(); hb2.remove(); rb.remove(); vb.remove(); document.removeEventListener('mousedown', onDown, true); document.removeEventListener('keydown', onKey, true); vuelca(); };
   S.L('v' + VER + ' activa'); console.log('[Minibia Seguir JM] v' + VER + ' activa (solo Don)');
 })();
 
@@ -540,7 +580,7 @@
   const MOD = [['seguir.js', '__jmSeguir'], ['curacion.js', '__jmCura']];
   const mayor = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
   let aviso = 'mirando';
-  const chapa = () => { let b = document.getElementById('__jmAutoChapa'); if (!b) { b = document.createElement('div'); b.id = '__jmAutoChapa'; b.style.cssText = 'position:fixed;right:4px;bottom:2px;z-index:2147483646;font:10px monospace;color:#7f7;background:#000a;padding:1px 4px;pointer-events:none'; document.body.appendChild(b); } const sn = (window.__jmSeguir || {}).n || {}, cn = (window.__jmCura || {}).n || {}; const mat = window.__jmMaterial || []; b.style.color = mat.length ? '#f55' : '#7f7'; b.textContent = (mat.length ? '⚠ POCO: ' + mat.join(', ') + ' · ' : '') + 'seguir ' + ((window.__jmSeguir || {}).VER || '?') + ' · cura ' + ((window.__jmCura || {}).VER || '-') + ' · ' + aviso + ' · hmm ' + (sn.hmmd || sn.hmm || cn.hmm || 0) + ' · runas ' + (cn.runas || 0) + ' · golpes ' + (sn.golpes || 0) + ' · sio ' + (cn.sio || 0) + ' · mass ' + (cn.masa || 0) + ' · exura ' + (cn.exura || 0) + ' · ' + ((window.__jmCura || {}).ult || ''); };
+  const chapa = () => { let b = document.getElementById('__jmAutoChapa'); if (!b) { b = document.createElement('div'); b.id = '__jmAutoChapa'; b.style.cssText = 'position:fixed;right:4px;bottom:2px;z-index:2147483646;font:10px monospace;color:#7f7;background:#000a;padding:1px 4px;pointer-events:none'; document.body.appendChild(b); } const sn = (window.__jmSeguir || {}).n || {}, cn = (window.__jmCura || {}).n || {}; const mat = window.__jmMaterial || []; b.style.color = mat.length ? '#f55' : '#7f7'; b.textContent = (mat.length ? '⚠ POCO: ' + mat.join(', ') + ' · ' : '') + ((window.__jmSeguir || {}).loot ? window.__jmSeguir.loot + ' · ' : '') + 'seguir ' + ((window.__jmSeguir || {}).VER || '?') + ' · cura ' + ((window.__jmCura || {}).VER || '-') + ' · ' + aviso + ' · hmm ' + (sn.hmmd || sn.hmm || cn.hmm || 0) + ' · runas ' + (cn.runas || 0) + ' · golpes ' + (sn.golpes || 0) + ' · sio ' + (cn.sio || 0) + ' · mass ' + (cn.masa || 0) + ' · exura ' + (cn.exura || 0) + ' · ' + ((window.__jmCura || {}).ult || ''); };
   async function mira() {
     try {
       for (const [f, g] of MOD) {
