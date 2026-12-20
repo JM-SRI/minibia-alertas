@@ -1,4 +1,8 @@
-// Minibia SEGUIR JM — v3.11.0 (19-12-2026, CEO: «móntalos»):
+// Minibia SEGUIR JM — v3.12.0 (20-12-2026, CEO: «blue djinns, que cada uno al menos le meta un hit»): objetivos = dragons Y DJINNS
+//   (Blue/Green Djinn, Marid, Efreet). Con djinns cada uno pasa al que aún no ha golpeado; luego remata al más herido. En Lady solo cambia
+//   lo que marcó el bot, nunca lo que marcas tú. Recular y cono de fuego siguen siendo SOLO de dragons. HMM de Don al ≤25%: solo con vida > 700.
+//   Actualizador: ya NO usa la API de GitHub (60/hora por IP: la agotaba y se quedaba ciego) sino raw cada 60 s, y solo sube de versión.
+// v3.11.0 (19-12-2026, CEO: «móntalos»):
 //   · LADY RECULA con ≥ 3 dragons a la vista: un paso con flecha alejándose del centro de los dragons cada 0,6 s, máx 4 pasos, y solo
 //     si tú no tienes una flecha pulsada. Vuelve a poder recular cuando bajen a < 3.
 //   · BOTÓN «📍 PUNTO» en Lady: guarda una foto del minimapa (31×31 px) como punto de control de la ruta → base del piloto automático.
@@ -76,7 +80,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '3.11.0';
+  const VER = '3.12.0';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', SEGUIDORES = { 'Don Rascaditas': { pega: true }, 'Best Mage': { pega: false, modos: true } }, KEY = '__jmSeguir2On';
   let YO = 'Don Rascaditas';
@@ -111,19 +115,34 @@
   const pcOf = w => { const hb = w.querySelector('.battle-window-target-stats-bar.health'); const v = hb ? parseFloat(hb.style.width) : NaN; return isNaN(v) ? 100 : v; };
   function pita() { try { const a = new AudioContext(), g = a.createGain(); g.gain.value = 0.15; g.connect(a.destination); [0, 0.35].forEach(d => { const os = a.createOscillator(); os.frequency.value = 740; os.connect(g); os.start(a.currentTime + d); os.stop(a.currentTime + d + 0.2); }); } catch (e) {} }
 
+  const MALO = /dragon|djinn|marid|efreet/i, DJINN = /djinn|marid|efreet/i;
+  const vidaYo = () => { const e = document.querySelector('#health-bar .percentage'), m = e && e.textContent.match(/(\d+)\s*\/\s*(\d+)/); return m ? +m[1] : 0; };
+  // GOLPEADOS: aproximado. Cuenta como golpeado si lo he tenido marcado ≥ ms seguidos y le ha bajado la vida mientras tanto.
+  const gol = new WeakMap();
+  function ficha(w) { const pc = pcOf(w), n = nm(w); let g = gol.get(w); if (!g || g.n !== n || pc > g.pc + 30) { g = { n, pc, t0: 0, pc0: pc, dado: false }; gol.set(w, g); } g.pc = pc; return g; }
+  function cuentaGolpe(ds, tg, ms) { const t = Date.now(); for (const w of ds) { const g = ficha(w); if (w !== tg) { g.t0 = 0; continue; } if (!g.t0) { g.t0 = t; g.pc0 = g.pc; } if (!g.dado && t - g.t0 >= ms && g.pc < g.pc0) { g.dado = true; S.n.golpes = (S.n.golpes || 0) + 1; } } }
+  function elige(ds, tg) {   // a quién toca; null = seguir con el que tengo
+    const her = ds.slice().sort((a, b) => pcOf(a) - pcOf(b)), dj = her.filter(w => DJINN.test(nm(w)));
+    if (tg && DJINN.test(nm(tg)) && !ficha(tg).dado) return null;
+    const sin = dj.find(w => w !== tg && !ficha(w).dado); if (sin) return sin;
+    const h = her[0]; return h && h !== tg && (!tg || pcOf(h) <= pcOf(tg) - 10) ? h : null;
+  }
   function pegar() {
-    const ms = battle().filter(w => !esJugador(w) && /dragon/i.test(nm(w))); if (!ms.length) return;
+    const ms = battle().filter(w => !esJugador(w) && MALO.test(nm(w)) && pcOf(w) > 0); if (!ms.length) return;
     const tg = ms.find(w => /red/i.test(w.style.border || ''));
-    if (tg) { const pc = pcOf(tg); if (pc > 0 && pc <= 25 && cd('hmm', 2000)) { press('F8'); S.n.hmm++; S.L('HMM F8 → ' + nm(tg) + ' al ' + pc + '%'); } }
-    const herido = ms.slice().sort((a, b) => pcOf(a) - pcOf(b))[0];
-    if (herido && herido !== tg && (!tg || pcOf(herido) <= pcOf(tg) - 10) && cd('atk', 1500)) {
+    if (tg) { const pc = pcOf(tg); if (pc > 0 && pc <= 25 && vidaYo() > 700 && cd('hmm', 2000)) { press('F8'); S.n.hmm++; S.L('HMM F8 → ' + nm(tg) + ' al ' + pc + '%'); } }
+    cuentaGolpe(ms, tg, 2500); const herido = elige(ms, tg);
+    if (herido && cd('atk', 1500)) {
       { const r = herido.getBoundingClientRect(); clickAt(herido, r.x + r.width / 2, r.y + r.height / 2); S.n.atk++; S.L('al de Lady → ' + nm(herido) + ' al ' + pcOf(herido) + '%'); }
     }
   }
 
   function pegaLady() {
-    const rs = battle(); if (rs.some(w => /red/i.test(w.style.border || ''))) return;
-    const d = rs.find(w => !esJugador(w) && /dragon/i.test(nm(w)) && pcOf(w) > 0); if (!d || !cd('atkLady', 1200)) return;
+    const rs = battle(), tg = rs.find(w => /red/i.test(w.style.border || '')), ms = rs.filter(w => !esJugador(w) && MALO.test(nm(w)) && pcOf(w) > 0);
+    cuentaGolpe(ms, tg, 2500);
+    if (tg && (tg !== S.botTg || !DJINN.test(nm(tg)))) return;      // lo que marcas tú (y los dragons) no se cambia
+    const d = tg ? elige(ms, tg) : (ms.find(w => DJINN.test(nm(w)) && !ficha(w).dado) || ms[0]); if (!d || !cd('atkLady', 1200)) return;
+    S.botTg = d;
     const r = d.getBoundingClientRect(); clickAt(d, r.x + r.width / 2, r.y + r.height / 2); S.n.atkLady = (S.n.atkLady || 0) + 1; S.L('Lady ataca → ' + nm(d));
   }
   const FLEs = new Set(); const onKs = e => { if (!e.isTrusted || !/^Arrow|^Numpad[1-9]$/.test(e.code || '')) return; e.type === 'keydown' ? FLEs.add(e.code) : FLEs.delete(e.code); };
@@ -216,7 +235,7 @@
     const T = sc.getBoundingClientRect().width / 15;
     const all = [...cw.querySelectorAll('div,span')].filter(e => !e.children.length && e.offsetParent && e.textContent.trim().length < 30);
     const a = all.find(e => e.textContent.trim() === YO); if (!a) return []; const ra = a.getBoundingClientRect();
-    return all.filter(e => /dragon/i.test(e.textContent)).map(e => { const r = e.getBoundingClientRect(); return { dx: Math.round((r.x + r.width / 2 - ra.x - ra.width / 2) / T), dy: Math.round((r.y - ra.y) / T) }; }).filter(q => Math.max(Math.abs(q.dx), Math.abs(q.dy)) <= 7);
+    return all.filter(e => MALO.test(e.textContent)).map(e => { const r = e.getBoundingClientRect(); return { dx: Math.round((r.x + r.width / 2 - ra.x - ra.width / 2) / T), dy: Math.round((r.y - ra.y) / T), fuego: /dragon/i.test(e.textContent) }; }).filter(q => Math.max(Math.abs(q.dx), Math.abs(q.dy)) <= 7);
   }
   function dragonDeLady(o) {   // el dragon más cercano a LADY (en casillas respecto a mí), si está a ≤ 4 de ella
     const cw = document.getElementById('canvas-id'), sc = document.getElementById('screen'); if (!cw || !sc) return null;
@@ -224,7 +243,7 @@
     const all = [...cw.querySelectorAll('div,span')].filter(e => !e.children.length && e.offsetParent && e.textContent.trim().length < 30);
     const a = all.find(e => e.textContent.trim() === YO); if (!a) return null; const ra = a.getBoundingClientRect();
     let b = null;
-    for (const e of all) { if (!/dragon/i.test(e.textContent)) continue; const r = e.getBoundingClientRect(); const dx = Math.round((r.x + r.width / 2 - ra.x - ra.width / 2) / T), dy = Math.round((r.y - ra.y) / T), dist = Math.max(Math.abs(dx - o.dx), Math.abs(dy - o.dy)); if (dist <= 4 && (!b || dist < b.dist)) b = { dx, dy, dist }; }
+    for (const e of all) { if (!MALO.test(e.textContent)) continue; const r = e.getBoundingClientRect(); const dx = Math.round((r.x + r.width / 2 - ra.x - ra.width / 2) / T), dy = Math.round((r.y - ra.y) / T), dist = Math.max(Math.abs(dx - o.dx), Math.abs(dy - o.dy)); if (dist <= 4 && (!b || dist < b.dist)) b = { dx, dy, dist }; }
     return b;
   }
   function dragonCerca() {   // el dragon más cercano a MÍ, en casillas (por su etiqueta de nombre)
@@ -233,7 +252,7 @@
     const all = [...cw.querySelectorAll('div,span')].filter(e => !e.children.length && e.offsetParent && e.textContent.trim().length < 30);
     const a = all.find(e => e.textContent.trim() === YO); if (!a) return null; const ra = a.getBoundingClientRect();
     let b = null;
-    for (const e of all) { if (!/dragon/i.test(e.textContent)) continue; const r = e.getBoundingClientRect(); const dx = Math.round((r.x + r.width / 2 - ra.x - ra.width / 2) / T), dy = Math.round((r.y - ra.y) / T), dist = Math.max(Math.abs(dx), Math.abs(dy)); if (!b || dist < b.dist) b = { dx, dy, dist }; }
+    for (const e of all) { if (!MALO.test(e.textContent)) continue; const r = e.getBoundingClientRect(); const dx = Math.round((r.x + r.width / 2 - ra.x - ra.width / 2) / T), dy = Math.round((r.y - ra.y) / T), dist = Math.max(Math.abs(dx), Math.abs(dy)); if (!b || dist < b.dist) b = { dx, dy, dist }; }
     return b;
   }
   function seguir() {
@@ -256,7 +275,7 @@
       if (ds.length) {
         const dmin = (x, y) => Math.min(...ds.map(q => Math.max(Math.abs(q.dx - x), Math.abs(q.dy - y))));
         const lad = (x, y) => Math.max(Math.abs(o.dx - x), Math.abs(o.dy - y));
-        const fuego = (x, y) => ds.some(q => { if (Math.max(Math.abs(q.dx - o.dx), Math.abs(q.dy - o.dy)) > 1) return false;
+        const fuego = (x, y) => ds.some(q => { if (!q.fuego || Math.max(Math.abs(q.dx - o.dx), Math.abs(q.dy - o.dy)) > 1) return false;
           let fx = o.dx - q.dx, fy = o.dy - q.dy; if (Math.abs(fx) >= Math.abs(fy)) { fx = Math.sign(fx); fy = 0; } else { fy = Math.sign(fy); fx = 0; } if (!fx && !fy) return false;
           const a = (x - q.dx) * fx + (y - q.dy) * fy, l = fx ? Math.abs(y - q.dy) : Math.abs(x - q.dx); return a >= 1 && a <= 7 && l <= Math.max(1, (a + 1) >> 1); });
         const LMAX = ds.length >= 2 ? 2 : 4, DMIN = ds.length >= 2 ? 2 : 3;
@@ -297,17 +316,17 @@
   const hb2 = document.createElement('div');
   hb2.style.cssText = 'position:fixed;right:8px;bottom:40px;z-index:2147483000;font:bold 12px system-ui,sans-serif;padding:4px 10px;border-radius:6px;cursor:pointer;user-select:none;color:#fff;display:none';
   const hmmOn = () => localStorage.getItem(KHMM) === '1';
-  const pintaH = () => { hb2.style.display = charName() === 'Best Mage' ? '' : 'none'; hb2.textContent = '🔮 HMM DRAGONS ' + (hmmOn() ? 'ON' : 'OFF') + (S.n.hmmd ? ' · ' + S.n.hmmd : ''); hb2.style.background = hmmOn() ? '#6b2fb3' : '#555'; };
+  const pintaH = () => { hb2.style.display = charName() === 'Best Mage' ? '' : 'none'; hb2.textContent = '🔮 HMM DRAGONS/DJINNS ' + (hmmOn() ? 'ON' : 'OFF') + (S.n.hmmd ? ' · ' + S.n.hmmd : ''); hb2.style.background = hmmOn() ? '#6b2fb3' : '#555'; };
   hb2.onclick = () => { localStorage.setItem(KHMM, hmmOn() ? '0' : '1'); S.L('HMM dragons ' + (hmmOn() ? 'ON' : 'OFF')); pintaH(); };
   document.body.appendChild(hb2);
   const pressMul = () => { const o = { key: '*', code: 'NumpadMultiply', keyCode: 106, which: 106, location: 3, bubbles: true, cancelable: true, view: window }; document.body.dispatchEvent(new KeyboardEvent('keydown', o)); setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keyup', o)), 40); };
   function hmmDragons() {
-    const malo = battle().find(w => /red/i.test(w.style.border || '') && !/dragon/i.test(nm(w)));
+    const malo = battle().find(w => /red/i.test(w.style.border || '') && !MALO.test(nm(w)));
     if (malo && cd('esc', 1200)) { const o = { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true, view: window }; document.body.dispatchEvent(new KeyboardEvent('keydown', o)); setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keyup', o)), 40); S.L('desmarco ' + nm(malo) + ' (no es dragon)'); return; }
-    const ds = battle().filter(w => !esJugador(w) && /dragon/i.test(nm(w)) && pcOf(w) > 0); if (!ds.length) return;
+    const ds = battle().filter(w => !esJugador(w) && MALO.test(nm(w)) && pcOf(w) > 0); if (!ds.length) return;
     const tg = ds.find(w => /red/i.test(w.style.border || ''));
-    const obj = ds.slice().sort((a, b) => pcOf(a) - pcOf(b))[0];
-    if (!tg || (obj !== tg && pcOf(obj) <= pcOf(tg) - 10)) { if (cd('marca', 1500)) { const r = obj.getBoundingClientRect(); clickAt(obj, r.x + r.width / 2, r.y + r.height / 2); S.L('marco ' + nm(obj) + ' al ' + pcOf(obj) + '%'); } return; }
+    cuentaGolpe(ds, tg, 1500); const obj = elige(ds, tg);
+    if (obj) { if (cd('marca', 1500)) { const r = obj.getBoundingClientRect(); clickAt(obj, r.x + r.width / 2, r.y + r.height / 2); S.L('marco ' + nm(obj) + ' al ' + pcOf(obj) + '%'); } return; }
     if (cd('hmmd', 2000)) { pressMul(); S.n.hmmd = (S.n.hmmd || 0) + 1; }
   }
 
@@ -389,7 +408,7 @@
 
   function noSummons(yo) {
     const tg = battle().find(w => /red/i.test(w.style.border || '')); if (!tg) return;
-    const n = nm(tg), mal = /demon skeleton/i.test(n) || (yo !== LIDER && !esJugador(tg) && !/dragon/i.test(n));
+    const n = nm(tg), mal = /demon skeleton/i.test(n) || (yo !== LIDER && !esJugador(tg) && !MALO.test(n));
     if (mal && cd('escT', 1200)) { const o = { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true, view: window }; document.body.dispatchEvent(new KeyboardEvent('keydown', o)); setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keyup', o)), 40); S.L('ESC: no ataco a ' + n); }
   }
 
@@ -399,7 +418,7 @@
   window.addEventListener('keydown', tapaF1, true); window.addEventListener('keyup', tapaF1, true);
   const tapaClic = ev => {
     if (ev.isTrusted) return; const w = ev.target && ev.target.closest && ev.target.closest('#battle-window .battle-window-target-wrapper'); if (!w) return;
-    if (!/dragon/i.test(nm(w)) && trio()) { ev.stopImmediatePropagation(); ev.preventDefault(); if (cd('logClic', 5000)) S.L('clic de un bot a «' + nm(w) + '» bloqueado (solo dragons)'); }
+    if (!MALO.test(nm(w)) && trio()) { ev.stopImmediatePropagation(); ev.preventDefault(); if (cd('logClic', 5000)) S.L('clic de un bot a «' + nm(w) + '» bloqueado (solo dragons)'); }
   };
   for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'contextmenu']) window.addEventListener(t, tapaClic, true);
 
@@ -425,28 +444,24 @@
   S.L('v' + VER + ' activa'); console.log('[Minibia Seguir JM] v' + VER + ' activa (solo Don)');
 })();
 
-// AUTO-ACTUALIZADOR EN EL JUEGO (19-12-2026, CEO: «más rápido todavía, no me fío»): cada 15 s mira el último commit de GitHub
-//   (petición condicional: si no hay cambios, GitHub contesta 304 y no gasta cupo). Si cambió, baja seguir.js y los módulos que
-//   ya estén cargados (curacion, alertas) de ESE commit y los mete en caliente. Sin F5, sin ↻. Etiqueta abajo a la derecha con la versión.
+// AUTO-ACTUALIZADOR (v2, 20-12-2026): cada 60 s lee los ficheros publicados en raw.githubusercontent (sin cupo por hora; tarda ≤ 5 min en
+//   refrescarse). Solo mete un fichero si su versión es MAYOR que la cargada, para no volver atrás con una copia vieja.
 (() => {
   if (window.__jmAutoIv) clearInterval(window.__jmAutoIv);
-  const R = 'JM-SRI/minibia-alertas';
-  const MOD = [['seguir.js', () => true], ['curacion.js', () => !!window.__jmCura], ['alertas.js', () => !!window.__jmAlertas]];
-  let et = null;
-  const chapa = () => { let b = document.getElementById('__jmAutoChapa'); if (!b) { b = document.createElement('div'); b.id = '__jmAutoChapa'; b.style.cssText = 'position:fixed;right:4px;bottom:2px;z-index:2147483646;font:10px monospace;color:#7f7;background:#000a;padding:1px 4px;pointer-events:none'; document.body.appendChild(b); } const sn = (window.__jmSeguir || {}).n || {}, cn = (window.__jmCura || {}).n || {}; const mat = window.__jmMaterial || []; b.style.color = mat.length ? '#f55' : '#7f7'; b.textContent = (mat.length ? '⚠ POCO: ' + mat.join(', ') + ' · ' : '') + 'seguir ' + ((window.__jmSeguir || {}).VER || '?') + ' · cura ' + ((window.__jmCura || {}).VER || '-') + ' · mirado ' + new Date().toLocaleTimeString().slice(0, 8) + ' · hmm ' + (sn.hmmd || sn.hmm || cn.hmm || 0) + ' · runas ' + (cn.runas || 0) + ' · sio ' + (cn.sio || 0) + ' · mass ' + (cn.masa || 0) + ' · exura ' + (cn.exura || 0) + ' · ' + ((window.__jmCura || {}).ult || ''); };
+  const MOD = [['seguir.js', '__jmSeguir'], ['curacion.js', '__jmCura']];
+  const mayor = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+  let aviso = 'mirando';
+  const chapa = () => { let b = document.getElementById('__jmAutoChapa'); if (!b) { b = document.createElement('div'); b.id = '__jmAutoChapa'; b.style.cssText = 'position:fixed;right:4px;bottom:2px;z-index:2147483646;font:10px monospace;color:#7f7;background:#000a;padding:1px 4px;pointer-events:none'; document.body.appendChild(b); } const sn = (window.__jmSeguir || {}).n || {}, cn = (window.__jmCura || {}).n || {}; const mat = window.__jmMaterial || []; b.style.color = mat.length ? '#f55' : '#7f7'; b.textContent = (mat.length ? '⚠ POCO: ' + mat.join(', ') + ' · ' : '') + 'seguir ' + ((window.__jmSeguir || {}).VER || '?') + ' · cura ' + ((window.__jmCura || {}).VER || '-') + ' · ' + aviso + ' · hmm ' + (sn.hmmd || sn.hmm || cn.hmm || 0) + ' · runas ' + (cn.runas || 0) + ' · golpes ' + (sn.golpes || 0) + ' · sio ' + (cn.sio || 0) + ' · mass ' + (cn.masa || 0) + ' · exura ' + (cn.exura || 0) + ' · ' + ((window.__jmCura || {}).ult || ''); };
   async function mira() {
     try {
-      const h = { Accept: 'application/vnd.github.sha' }; if (et) h['If-None-Match'] = et;
-      const r = await fetch('https://api.github.com/repos/' + R + '/commits/main', { headers: h, cache: 'no-cache' });
-      if (r.status === 200) {
-        et = r.headers.get('ETag') || et; const sha = (await r.text()).trim();
-        if (/^[0-9a-f]{40}$/.test(sha) && sha !== window.__jmAutoSha) {
-          const primera = !window.__jmAutoSha; window.__jmAutoSha = sha;
-          if (!primera) for (const [f, si] of MOD) { if (!si()) continue; const t = await (await fetch('https://raw.githubusercontent.com/' + R + '/' + sha + '/' + f, { cache: 'no-store' })).text(); if (t.length > 500 && /\}\)\(\);?\s*$/.test(t)) (0, eval)(t + '\n//# sourceURL=auto-' + f); }
-        }
+      for (const [f, g] of MOD) {
+        if (!window[g]) continue;
+        const r = await fetch('https://raw.githubusercontent.com/JM-SRI/minibia-alertas/main/' + f, { cache: 'no-cache' }); if (!r.ok) throw new Error('HTTP ' + r.status);
+        const t = await r.text(), v = (t.match(/const VER = '([\d.]+)'/) || [])[1];
+        if (v && /\}\)\(\);?\s*$/.test(t) && window[g] && mayor(v, window[g].VER)) (0, eval)(t + '\n//# sourceURL=auto-' + f);
       }
-    } catch (e) {}
-    try { chapa(); } catch (e) {}
+      aviso = 'mirado ' + new Date().toLocaleTimeString().slice(0, 8);
+    } catch (e) { aviso = 'SIN ACTUALIZAR: ' + String(e.message || e).slice(0, 40); }
   }
-  window.__jmAutoIv = setInterval(mira, 15000); mira();
+  window.__jmAutoIv = setInterval(() => { try { chapa(); } catch (e) {} if (Date.now() - (window.__jmAutoT || 0) >= 60000) { window.__jmAutoT = Date.now(); mira(); } }, 3000);
 })();
