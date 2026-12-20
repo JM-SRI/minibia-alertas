@@ -1,4 +1,6 @@
-// Minibia SEGUIR JM — v3.15.0 (20-12-2026, CEO: «que ataque a todo ya»): LOS TRES atacan todo lo de Battle menos jugadores, NPC y Demon Skeletons.
+// Minibia SEGUIR JM — v3.16.0 (20-12-2026, CEO: «las HMM solo a vampires y ghost desde Best Mage»): RUNA = a quién tira HMM Best Mage.
+//   Marca primero vampires/ghosts; a lo demás lo marca pero sin gastar runa. Lady y Don, a todo.
+// v3.15.0 (20-12-2026, CEO: «que ataque a todo ya»): LOS TRES atacan todo lo de Battle menos jugadores, NPC y Demon Skeletons.
 //   Best Mage tira HMM a todo y se aparta de todo. Lady: el bot solo marca si no tienes nada marcado, y antes pone Stand para que no la arrastre.
 // v3.14.1: mismo código, publicado para que Best Mage (actualizador viejo) lo recoja.
 // v3.14.0 (20-12-2026, CEO: «que Don ataque a todo lo que vea en Battle, y que no persiga»):
@@ -89,7 +91,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '3.15.0';
+  const VER = '3.16.0';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', SEGUIDORES = { 'Don Rascaditas': { pega: true }, 'Best Mage': { pega: false, modos: true } }, KEY = '__jmSeguir2On';
   let YO = 'Don Rascaditas';
@@ -337,18 +339,19 @@
   const hb2 = document.createElement('div');
   hb2.style.cssText = 'position:fixed;right:8px;bottom:40px;z-index:2147483000;font:bold 12px system-ui,sans-serif;padding:4px 10px;border-radius:6px;cursor:pointer;user-select:none;color:#fff;display:none';
   const hmmOn = () => localStorage.getItem(KHMM) === '1';
-  const pintaH = () => { hb2.style.display = charName() === 'Best Mage' ? '' : 'none'; hb2.textContent = '🔮 HMM A TODO ' + (hmmOn() ? 'ON' : 'OFF') + (S.n.hmmd ? ' · ' + S.n.hmmd : ''); hb2.style.background = hmmOn() ? '#6b2fb3' : '#555'; };
+  const pintaH = () => { hb2.style.display = charName() === 'Best Mage' ? '' : 'none'; hb2.textContent = '🔮 HMM VAMPIRES/GHOSTS ' + (hmmOn() ? 'ON' : 'OFF') + (S.n.hmmd ? ' · ' + S.n.hmmd : ''); hb2.style.background = hmmOn() ? '#6b2fb3' : '#555'; };
   hb2.onclick = () => { localStorage.setItem(KHMM, hmmOn() ? '0' : '1'); S.L('HMM dragons ' + (hmmOn() ? 'ON' : 'OFF')); pintaH(); };
   document.body.appendChild(hb2);
   const pressMul = () => { const o = { key: '*', code: 'NumpadMultiply', keyCode: 106, which: 106, location: 3, bubbles: true, cancelable: true, view: window }; document.body.dispatchEvent(new KeyboardEvent('keydown', o)); setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keyup', o)), 40); };
+  const RUNA = /vampire|ghost/i;
   function hmmDragons() {
     const malo = battle().find(w => /red/i.test(w.style.border || '') && !esObj(w));
     if (malo && cd('esc', 1200)) { const o = { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true, view: window }; document.body.dispatchEvent(new KeyboardEvent('keydown', o)); setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keyup', o)), 40); S.L('desmarco ' + nm(malo) + ' (no se ataca)'); return; }
-    const ds = battle().filter(w => esObj(w) && pcOf(w) > 0); if (!ds.length) return;
+    const tds = battle().filter(w => esObj(w) && pcOf(w) > 0), rn = tds.filter(w => RUNA.test(nm(w))), ds = rn.length ? rn : tds; if (!ds.length) return;
     const tg = ds.find(w => /red/i.test(w.style.border || ''));
     cuentaGolpe(ds, tg, 1500); const obj = elige(ds, tg);
     if (obj) { if (cd('marca', 1500)) { const r = obj.getBoundingClientRect(); clickAt(obj, r.x + r.width / 2, r.y + r.height / 2); S.L('marco ' + nm(obj) + ' al ' + pcOf(obj) + '%'); } return; }
-    if (cd('hmmd', 2000)) { pressMul(); S.n.hmmd = (S.n.hmmd || 0) + 1; }
+    if (tg && RUNA.test(nm(tg)) && cd('hmmd', 2000)) { pressMul(); S.n.hmmd = (S.n.hmmd || 0) + 1; }
   }
 
   // ---- BEST MAGE: «Tapada» (pestaña compartida consigo misma = se sigue pintando aunque esté tapada/minimizada)
