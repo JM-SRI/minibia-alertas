@@ -1,4 +1,9 @@
-// Minibia SEGUIR JM — v3.16.0 (20-12-2026, CEO: «las HMM solo a vampires y ghost desde Best Mage»): RUNA = a quién tira HMM Best Mage.
+// Minibia SEGUIR JM — v3.17.0 (20-12-2026, CEO: «no están atacando nada, son muy lentos, que den vueltas por aquí y grábalo»):
+//   · ATAQUE: primero el bicho que tienen PEGADO; si el marcado no está al lado y hay otro que sí, cambia en 0,8 s (antes 5 s). Marcar: 0,35 s (antes 1,2-1,5).
+//   · VUELTAS (Lady): mientras él camina guarda solo un punto cada ~10 casillas (trozo de minimapa 41×41). Botón «VUELTAS»: recorre esos puntos ida y
+//     vuelta clicando el minimapa. Se para con bichos cerca, vida <60%, si falta Don/Best Mage, o 8 s si él toca flechas/clic. Se APAGA si no reconoce
+//     el sitio (otra planta, teletransporte) o sale un verificador: no vuelve sola a la ruta.
+// v3.16.0 (20-12-2026, CEO: «las HMM solo a vampires y ghost desde Best Mage»): RUNA = a quién tira HMM Best Mage.
 //   Marca primero vampires/ghosts; a lo demás lo marca pero sin gastar runa. Lady y Don, a todo.
 // v3.15.0 (20-12-2026, CEO: «que ataque a todo ya»): LOS TRES atacan todo lo de Battle menos jugadores, NPC y Demon Skeletons.
 //   Best Mage tira HMM a todo y se aparta de todo. Lady: el bot solo marca si no tienes nada marcado, y antes pone Stand para que no la arrastre.
@@ -91,7 +96,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '3.16.0';
+  const VER = '3.17.0';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', SEGUIDORES = { 'Don Rascaditas': { pega: true }, 'Best Mage': { pega: false, modos: true } }, KEY = '__jmSeguir2On';
   let YO = 'Don Rascaditas';
@@ -140,19 +145,27 @@
   function ficha(w) { const pc = pcOf(w), n = nm(w); let g = gol.get(w); if (!g || g.n !== n || pc > g.pc + 30) { g = { n, pc, t0: 0, pc0: pc, dado: false }; gol.set(w, g); } g.pc = pc; return g; }
   function cuentaGolpe(ds, tg, ms) { const t = Date.now(); for (const w of ds) { const g = ficha(w); if (w !== tg) { g.t0 = 0; continue; } if (!g.t0) { g.t0 = t; g.pc0 = g.pc; } if (!g.dado && t - g.t0 >= ms && g.pc < g.pc0) { g.dado = true; S.n.golpes = (S.n.golpes || 0) + 1; } } }
   function elige(ds, tg) {   // a quién toca; null = seguir con el que tengo
-    const now = Date.now(); if (tg && ds.includes(tg)) { const g = ficha(tg); if (g.t0 && now - g.t0 > 5000 && g.pc >= g.pc0) g.skip = now + 8000; }
-    const her = ds.filter(w => !(ficha(w).skip > now)).sort((a, b) => pcOf(a) - pcOf(b)), dj = her.filter(w => DJINN.test(nm(w)));
+    const now = Date.now(); if (tg && ds.includes(tg)) { const g = ficha(tg); const lejos = S.peg && S.peg.size && !S.peg.has(nm(tg)) && !S.nolejos; if (g.t0 && g.pc >= g.pc0 && now - g.t0 > (lejos ? 800 : 5000)) g.skip = now + (lejos ? 1500 : 8000); }
+    const her = ds.filter(w => !(ficha(w).skip > now)).sort((a, b) => (S.peg ? S.peg.has(nm(b)) - S.peg.has(nm(a)) : 0) || pcOf(a) - pcOf(b)), dj = her.filter(w => DJINN.test(nm(w)));
     if (tg && ficha(tg).skip > now) return dj.find(w => !ficha(w).dado) || her[0] || null;      // no le llego: otro
     if (tg && DJINN.test(nm(tg)) && !ficha(tg).dado) return null;
     const sin = dj.find(w => w !== tg && !ficha(w).dado); if (sin) return sin;
     const h = her[0]; return h && h !== tg && (!tg || pcOf(h) <= pcOf(tg) - 10) ? h : null;
   }
+  function cercanos() {   // bichos en pantalla: {n, d} en casillas respecto a mí
+    const cw = document.getElementById('canvas-id'), sc = document.getElementById('screen'); if (!cw || !sc) return [];
+    const T = sc.getBoundingClientRect().width / 15, yo = charName(), all = [...cw.querySelectorAll('div,span')].filter(e => !e.children.length && e.offsetParent && e.textContent.trim().length < 30);
+    const a = all.find(e => e.textContent.trim() === yo); if (!a) return []; const ra = a.getBoundingClientRect();
+    return all.filter(e => esMalo(e.textContent)).map(e => { const r = e.getBoundingClientRect(); return { n: e.textContent.trim(), d: Math.max(Math.abs(Math.round((r.x + r.width / 2 - ra.x - ra.width / 2) / T)), Math.abs(Math.round((r.y - ra.y) / T))) }; });
+  }
+  const pegados = () => { S.cerca = cercanos(); S.peg = new Set(S.cerca.filter(q => q.d <= 1).map(q => q.n)); };
   function pegar() {
     const ms = battle().filter(w => esObj(w) && pcOf(w) > 0); if (!ms.length) return;
     const tg = ms.find(w => /red/i.test(w.style.border || ''));
     if (tg) { const pc = pcOf(tg); if (MALO.test(nm(tg)) && pc > 0 && pc <= 25 && vidaYo() > 700 && cd('hmm', 2000)) { press('F8'); S.n.hmm++; S.L('HMM F8 → ' + nm(tg) + ' al ' + pc + '%'); } }
+    pegados();
     if (tg) ficha(tg).int = 0; cuentaGolpe(ms, tg, 2500); const herido = elige(ms, tg);
-    if (herido && cd('atk', 1500)) { const g = ficha(herido); if ((g.int = (g.int || 0) + 1) >= 3) { g.int = 0; g.skip = Date.now() + 60000; }      // 3 clics sin marcarse: fuera 1 min
+    if (herido && cd('atk', 350)) { const g = ficha(herido); if ((g.int = (g.int || 0) + 1) >= 6) { g.int = 0; g.skip = Date.now() + 60000; }      // 3 clics sin marcarse: fuera 1 min
 
       { const r = herido.getBoundingClientRect(); clickAt(herido, r.x + r.width / 2, r.y + r.height / 2); S.n.atk++; S.L('al de Lady → ' + nm(herido) + ' al ' + pcOf(herido) + '%'); }
     }
@@ -160,11 +173,11 @@
 
   function pegaLady() {
     const rs = battle(), tg = rs.find(w => /red/i.test(w.style.border || '')), ms = rs.filter(w => esObj(w) && pcOf(w) > 0);
-    cuentaGolpe(ms, tg, 2500);
+    pegados(); cuentaGolpe(ms, tg, 2500);
     if (tg && tg !== S.botTg) return;      // lo que marcas tú (y los dragons) no se cambia
-    const ya = Date.now(), lib = ms.filter(w => !(ficha(w).skip > ya)); let d = tg ? elige(ms, tg) : (lib.find(w => DJINN.test(nm(w)) && !ficha(w).dado) || lib.find(w => MALO.test(nm(w))) || lib[0]);
+    const ya = Date.now(), lib = ms.filter(w => !(ficha(w).skip > ya)); let d = tg ? elige(ms, tg) : (lib.find(w => DJINN.test(nm(w)) && !ficha(w).dado) || lib.find(w => S.peg.has(nm(w))) || lib.find(w => MALO.test(nm(w))) || lib[0]);
     if (tg && !DJINN.test(nm(tg)) && !(ficha(tg).skip > ya)) d = null;      // solo cambia de bicho si a este no le llega
-    if (!d || !cd('atkLady', 1200)) return;
+    if (!d || !cd('atkLady', 350)) return;
     S.botTg = d; quietoParado();
     const r = d.getBoundingClientRect(); clickAt(d, r.x + r.width / 2, r.y + r.height / 2); S.n.atkLady = (S.n.atkLady || 0) + 1; S.L('Lady ataca → ' + nm(d));
   }
@@ -350,7 +363,7 @@
     const tds = battle().filter(w => esObj(w) && pcOf(w) > 0), rn = tds.filter(w => RUNA.test(nm(w))), ds = rn.length ? rn : tds; if (!ds.length) return;
     const tg = ds.find(w => /red/i.test(w.style.border || ''));
     cuentaGolpe(ds, tg, 1500); const obj = elige(ds, tg);
-    if (obj) { if (cd('marca', 1500)) { const r = obj.getBoundingClientRect(); clickAt(obj, r.x + r.width / 2, r.y + r.height / 2); S.L('marco ' + nm(obj) + ' al ' + pcOf(obj) + '%'); } return; }
+    if (obj) { if (cd('marca', 500)) { const r = obj.getBoundingClientRect(); clickAt(obj, r.x + r.width / 2, r.y + r.height / 2); S.L('marco ' + nm(obj) + ' al ' + pcOf(obj) + '%'); } return; }
     if (tg && RUNA.test(nm(tg)) && cd('hmmd', 2000)) { pressMul(); S.n.hmmd = (S.n.hmmd || 0) + 1; }
   }
 
@@ -430,6 +443,58 @@
     }
   }
 
+  // ---- VUELTAS de Lady
+  const KV = '__jmVueltas', KVON = '__jmVueltasOn', LP = 41, HP = 20;
+  let VP = null; const P = { i: 0, dir: 1, mano: 0, clic: 0, t0: 0, dm: 0, perdido: 0, atasco: 0, caza: 0, falta: 0, txt: '' };
+  const puntosV = () => { if (!VP) { try { VP = JSON.parse(localStorage.getItem(KV) || 'null'); } catch (e) {} if (!VP || !VP.p) VP = { z: G.z, p: [] }; } return VP; };
+  const guardaV = () => { try { localStorage.setItem(KV, JSON.stringify(VP)); } catch (e) { VP.p.splice(0, 10); } };
+  const vueltasOn = () => localStorage.getItem(KVON) === '1';
+  const cod = (d, i) => d[i] + d[i + 1] + d[i + 2] === 0 ? '0' : String.fromCharCode(33 + ((d[i] >> 5) << 4 | (d[i + 1] >> 5) << 1 | d[i + 2] >> 7) % 90 + 16);
+  function mapaCod() { const d = G.prev, W = G.w, H = G.h; if (!d || !W || !H) return null; const o = new Array(W * H); for (let j = 0, i = 0; j < o.length; j++, i += 4) o[j] = cod(d, i); return { o, W, H }; }
+  function trozo(m) { let s = ''; const cx = m.W >> 1, cy = m.H >> 1; for (let y = -HP; y <= HP; y++) for (let x = -HP; x <= HP; x++) s += Math.abs(x) <= 2 && Math.abs(y) <= 2 ? '0' : m.o[(cy + y) * m.W + cx + x]; return s; }
+  function buscaV(m, q, ex, ey) {   // dónde está el trozo q en el minimapa actual (px respecto a Lady)
+    const ss = []; for (let y = 0; y < LP; y += 2) for (let x = 0; x < LP; x += 2) { const c = q[y * LP + x]; if (c !== '0') ss.push([x - HP, y - HP, c]); } if (ss.length < 80) return null;
+    const cx = m.W >> 1, cy = m.H >> 1, RX = cx - HP - 1, RY = cy - HP - 1, tope = ss.length * 0.15; let b = null;
+    for (let dy = -RY; dy <= RY; dy++) for (let dx = -RX; dx <= RX; dx++) { let ok = 0, mal = 0;
+      for (let k = 0; k < ss.length; k++) { const t = ss[k], c = m.o[(cy + dy + t[1]) * m.W + cx + dx + t[0]]; if (c === '0') continue; if (c === t[2]) ok++; else if (++mal > tope) break; }
+      if (mal > tope || ok < ss.length * 0.6) continue; const v = ok / (ok + mal) - 0.001 * Math.min(100, Math.hypot(dx - ex, dy - ey)); if (!b || v > b.v) b = { v, dx, dy }; }
+    return b;
+  }
+  function apuntaV() {   // él camina: un punto nuevo cada ~10 casillas
+    const V = puntosV(), fx = G.fx || 0, fy = G.fy || 0; if (V.z !== G.z) { VP = { z: G.z, p: [] }; guardaV(); return; }
+    if (V.p.some(q => Math.hypot(q.x - fx, q.y - fy) < 10)) return; const m = mapaCod(); if (!m) return;
+    const q = trozo(m); if ([...q].filter(c => c !== '0').length < 400) return; V.p.push({ x: fx, y: fy, q }); if (V.p.length > 80) V.p.shift(); guardaV(); S.L('vueltas: punto ' + V.p.length);
+  }
+  const apagaV = m => { localStorage.setItem(KVON, '0'); P.txt = m; S.L('VUELTAS apagadas: ' + m); };
+  function clicMapa(dx, dy) { const mm = document.getElementById('minimap'), r = mm.getBoundingClientRect(), k = r.width / mm.width; clickAt(mm, r.x + (mm.width / 2 + 0.5 + dx) * k, r.y + (mm.height / 2 + 0.5 + dy) * k); }
+  function vueltas() {
+    const t = Date.now(); if (!vueltasOn()) { apuntaV(); return; }
+    const V = puntosV(), N = V.p.length; if (N < 3) return apagaV('camina antes un rato: hay ' + N + ' puntos');
+    if (/VERIFICAR/.test(document.title) || document.querySelector('#challenge-form, iframe[src*="challenges.cloudflare.com"]')) return apagaV('verificador en pantalla');
+    if (V.z !== G.z) return apagaV('otra planta');
+    if (FLEs.size || t - P.mano < 8000) { P.txt = 'llevas tú'; P.t0 = 0; return; }
+    const e = document.querySelector('#health-bar .percentage'), h = e && e.textContent.match(/(\d+)\s*\/\s*(\d+)/); if (!h || +h[1] <= 0) return apagaV('sin vida');
+    if (+h[1] < +h[2] * 0.6) { P.txt = 'curando'; P.t0 = 0; return; }
+    const B = battle(); if (!['Best Mage', 'Don Rascaditas'].every(n => B.some(w => nm(w).startsWith(n)))) { if (!P.falta) P.falta = t; P.txt = 'espero a los otros'; P.t0 = 0; if (t - P.falta > 60000) apagaV('faltan Don o Best Mage'); return; } P.falta = 0;
+    const cerca = cercanos().filter(q => q.d <= 5); if (cerca.length) { if (!P.caza) P.caza = t; const sum = cerca.length * 1000 + B.filter(esObj).reduce((a, w) => a + pcOf(w), 0); if (sum !== P.sum) { P.sum = sum; P.caza = t; } if (t - P.caza < 10000) { P.txt = 'matando'; P.t0 = 0; return; } } else P.caza = 0;
+    const m = mapaCod(); if (!m) return; let o = null;
+    for (let k = 0; k < 3 && !o; k++) { const q = V.p[P.i = Math.max(0, Math.min(N - 1, P.i))]; o = buscaV(m, q.q, q.x - (G.fx || 0), q.y - (G.fy || 0)); if (!o) sig(N); }
+    if (!o) { P.txt = 'no reconozco el sitio'; if (++P.perdido >= 5) apagaV('no reconozco dónde estoy'); return; } P.perdido = 0;
+    const q = V.p[P.i]; G.fx = q.x - o.dx; G.fy = q.y - o.dy;      // corrige la deriva
+    const d = Math.hypot(o.dx, o.dy); P.txt = 'punto ' + (P.i + 1) + '/' + N;
+    if (d <= 4) { P.atasco = 0; P.t0 = 0; sig(N); return; }
+    if (!P.t0 || d < P.dm - 1.5) { P.t0 = t; P.dm = d; }
+    else if (t - P.t0 > 8000) { P.t0 = 0; P.clic = 0; sig(N); if (++P.atasco >= 6) apagaV('atascada'); return; }
+    if (t - P.clic > 3500 || P.ult !== P.i) { P.clic = t; P.ult = P.i; clicMapa(o.dx, o.dy); S.n.vueltas = (S.n.vueltas || 0) + 1; }
+  }
+  function sig(N) { P.i += P.dir; if (P.i >= N) { P.i = N - 2; P.dir = -1; } else if (P.i < 0) { P.i = 1; P.dir = 1; } }
+  const manoV = ev => { if (ev.isTrusted && ev.target !== vbt && (ev.type === 'mousedown' ? ev.target && ev.target.closest && ev.target.closest('#screen,#canvas-id,#minimap') : /^Arrow|^Numpad[1-9]$/.test(ev.code || ''))) P.mano = Date.now(); };
+  const vbt = document.createElement('div');
+  vbt.style.cssText = 'position:fixed;right:8px;bottom:72px;z-index:2147483000;font:bold 12px system-ui,sans-serif;padding:4px 10px;border-radius:6px;cursor:pointer;user-select:none;color:#fff;display:none';
+  const pintaVu = () => { vbt.style.display = charName() === LIDER ? '' : 'none'; const n = puntosV().p.length; vbt.textContent = '🔁 VUELTAS ' + (vueltasOn() ? 'ON · ' + P.txt : 'OFF · ' + n + ' puntos' + (P.txt && !vueltasOn() && /^[^p]/.test(P.txt) ? ' · ' + P.txt : '')); vbt.style.background = vueltasOn() ? '#2e7d32' : '#555'; };
+  vbt.onclick = () => { if (vueltasOn()) apagaV(''); else { const V = puntosV(); localStorage.setItem(KVON, '1'); Object.assign(P, { i: V.p.length - 1, dir: -1, mano: 0, clic: 0, t0: 0, perdido: 0, atasco: 0, caza: 0, falta: 0, txt: 'empiezo' }); S.L('VUELTAS ON'); } pintaVu(); };
+  document.body.appendChild(vbt); document.addEventListener('mousedown', manoV, true); document.addEventListener('keydown', manoV, true);
+
   function noSummons(yo) {
     const tg = battle().find(w => /red/i.test(w.style.border || '')); if (!tg) return;
     const n = nm(tg), mal = /demon skeleton/i.test(n) || (yo !== LIDER && !esJugador(tg) && !esObj(tg));
@@ -459,12 +524,12 @@
   let ocupado = false;
   function tick() {
     if (ocupado) return; ocupado = true;
-    try { const yo = charName(); if (SEGUIDORES[yo]) YO = yo; if (yo === LIDER || SEGUIDORES[yo]) noSummons(yo); if (yo === LIDER && trio()) { pegaLady(); recula(); } if (yo === LIDER && cd('ver', 300000)) { guarda([Date.now(), 'VER', VER + '_' + ((window.__jmCura || {}).VER || 'sincura'), 'A']); vuelca(); } if (cd('material', 5000)) material(); if (yo === LIDER && window.__LF && cd('libera', 3000) && trio()) libera(); if (S.on && SEGUIDORES[yo]) { if (yo === 'Don Rascaditas' && window.__DR && cd('liberaDon', 3000) && trio()) liberaDon(); if (cd('stand', 3000)) quietoParado(); seguir(); } if (yo === 'Best Mage' && hmmOn()) hmmDragons(); if (cd('pintaH', 1000)) { pintaH(); pintaV(); } if (yo === LIDER) { if (!recOn() && trio() && cd('autoRec', 5000)) rb.onclick(); if (recOn() && cd('grabar', 1000)) grabar(); if (recOn() && cd('vista', 2000)) vista(); if (recOn() && cd('dragones', 1000)) { const nd = battle().filter(w => /dragon/i.test(nm(w)) && pcOf(w) > 0).length; if (nd !== G.nd) { guarda([Date.now(), 'DRAGONES', nd + '@' + G.x + '_' + G.y, 'A']); G.nd = nd; } } if (cd('vuelca', 3000)) vuelca(); if (cd('pintaR', 1000)) pintaR(); } if (cd('pinta', 1000)) pinta(); }
+    try { const yo = charName(); if (SEGUIDORES[yo]) YO = yo; if (yo === LIDER || SEGUIDORES[yo]) noSummons(yo); if (yo === LIDER && trio()) { pegaLady(); recula(); } if (yo === LIDER && cd('ver', 300000)) { guarda([Date.now(), 'VER', VER + '_' + ((window.__jmCura || {}).VER || 'sincura'), 'A']); vuelca(); } if (cd('material', 5000)) material(); if (yo === LIDER && window.__LF && cd('libera', 3000) && trio()) libera(); if (S.on && SEGUIDORES[yo]) { if (yo === 'Don Rascaditas' && window.__DR && cd('liberaDon', 3000) && trio()) liberaDon(); if (cd('stand', 3000)) quietoParado(); seguir(); } if (yo === 'Best Mage' && hmmOn()) hmmDragons(); if (cd('pintaH', 1000)) { pintaH(); pintaV(); } if (yo === LIDER) { if (!recOn() && trio() && cd('autoRec', 5000)) rb.onclick(); if (recOn() && cd('grabar', vueltasOn() ? 500 : 1000)) { grabar(); if (trio()) vueltas(); } if (cd('pintaVu', 1000)) pintaVu(); if (recOn() && cd('vista', 2000)) vista(); if (recOn() && cd('dragones', 1000)) { const nd = battle().filter(w => /dragon/i.test(nm(w)) && pcOf(w) > 0).length; if (nd !== G.nd) { guarda([Date.now(), 'DRAGONES', nd + '@' + G.x + '_' + G.y, 'A']); G.nd = nd; } } if (cd('vuelca', 3000)) vuelca(); if (cd('pintaR', 1000)) pintaR(); } if (cd('pinta', 1000)) pinta(); }
     catch (e) { S.err = String(e); } finally { ocupado = false; }
   }
   const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),200)'], { type: 'text/javascript' })));
   w.onmessage = tick;
-  S.stop = () => { try { pb.remove(); window.removeEventListener('keydown', onKs, true); window.removeEventListener('keyup', onKs, true); } catch (e) {} for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'contextmenu']) window.removeEventListener(t, tapaClic, true); window.removeEventListener('keydown', tapaF1, true); window.removeEventListener('keyup', tapaF1, true); w.terminate(); bt.remove(); hb2.remove(); rb.remove(); vb.remove(); document.removeEventListener('mousedown', onDown, true); document.removeEventListener('keydown', onKey, true); vuelca(); };
+  S.stop = () => { try { vbt.remove(); document.removeEventListener('mousedown', manoV, true); document.removeEventListener('keydown', manoV, true); pb.remove(); window.removeEventListener('keydown', onKs, true); window.removeEventListener('keyup', onKs, true); } catch (e) {} for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'contextmenu']) window.removeEventListener(t, tapaClic, true); window.removeEventListener('keydown', tapaF1, true); window.removeEventListener('keyup', tapaF1, true); w.terminate(); bt.remove(); hb2.remove(); rb.remove(); vb.remove(); document.removeEventListener('mousedown', onDown, true); document.removeEventListener('keydown', onKey, true); vuelca(); };
   S.L('v' + VER + ' activa'); console.log('[Minibia Seguir JM] v' + VER + ' activa (solo Don)');
 })();
 
