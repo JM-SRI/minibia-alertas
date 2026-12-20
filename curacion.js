@@ -67,8 +67,12 @@
 // v3.9.0 (20-12-2026): COMIDA — Best Mage estaba a Food 00:00 diciendo «como (comida conocida)»: había aprendido mal el dibujo y le daba
 //   clic en bucle sin tirar exevo pan. Ahora comprueba que la Food SUBE; a los 3 clics sin subir olvida ese dibujo para siempre.
 (() => {
-  const VER = '3.9.2';   // sio al 60% (CEO «por debajo del 60% basta») · 20-12-2026 (CEO): exura de los knights a <750 (antes 900): se quedaban sin maná por arañazos
+  const VER = '3.9.3';   // sio al 60% (CEO «por debajo del 60% basta») · 20-12-2026 (CEO): exura de los knights a <750 (antes 900): se quedaban sin maná por arañazos
   const MALO = /dragon|djinn|marid|efreet/i;
+  {  // una copia más vieja nunca pisa a una más nueva que está en marcha (la extensión sigue metiendo la suya)
+    const w0 = window.__jmCura, n = v => String(v || '0').split('.').reduce((a, q) => a * 1000 + (+q || 0), 0);
+    if (w0 && !w0.parada && n(w0.VER) > n(VER)) { console.log('[JM] curacion ' + VER + ' descartada: ya va la ' + w0.VER); return; }
+  }
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
   const BASE = {
@@ -229,6 +233,6 @@
 
   const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),200)'], { type: 'text/javascript' })));
   w.onmessage = tick;
-  S.stop = () => { w.terminate(); window.removeEventListener('keydown', onK, true); window.removeEventListener('keyup', onK, true); };
+  S.stop = () => { S.parada = true; w.terminate(); window.removeEventListener('keydown', onK, true); window.removeEventListener('keyup', onK, true); };
   console.log('[Minibia Curación JM] v' + VER + ' activa');
 })();
