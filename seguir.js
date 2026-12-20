@@ -1,4 +1,8 @@
-// Minibia SEGUIR JM — v3.18.0 (20-12-2026, CEO): LOOT de vampires y demon skeletons en los tres. Marca una sola vez LOOT_SI en la Loot List del juego
+// Minibia SEGUIR JM — v3.20.0 (20-12-2026, CEO: «el Best Mage no está haciendo bien lo de seguir»):
+//   · Si Lady está a más de 3 casillas, primero va con ella (clic = el juego busca el camino) aunque haya bichos. Antes: pasos de flecha contra la pared.
+//   · Recoloca con clic, no con flechas; si en 0,7 s no se ha movido, esa casilla es mala y prueba otra. Solo cuentan bichos a ≤5. Se queda a 2-3 de Lady.
+//   · Una copia más vieja ya no pisa a la nueva.
+// v3.18.0 (20-12-2026, CEO): LOOT de vampires y demon skeletons en los tres. Marca una sola vez LOOT_SI en la Loot List del juego
 //   (Settings > Automations > Loot List) y desmarca LOOT_NO; no toca lo demás que ya hubiera. Espera a no tener bichos ni teclas. Para repetir: subir LOOT_V.
 // v3.17.0 (20-12-2026, CEO: «no están atacando nada, son muy lentos, que den vueltas por aquí y grábalo»):
 //   · ATAQUE: primero el bicho que tienen PEGADO; si el marcado no está al lado y hay otro que sí, cambia en 0,8 s (antes 5 s). Marcar: 0,35 s (antes 1,2-1,5).
@@ -98,7 +102,11 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '3.19.0';   // 20-12-2026 (CEO: «no atacas a los demon skeleton»): fuera el veto; era por los summons. Si Best Mage vuelve a invocarlos, reponerlo
+  const VER = '3.20.0';   // 20-12-2026 (CEO: «no atacas a los demon skeleton»): fuera el veto; era por los summons. Si Best Mage vuelve a invocarlos, reponerlo
+  {  // una copia más vieja nunca pisa a una más nueva que está en marcha (la extensión sigue metiendo la suya)
+    const w0 = window.__jmSeguir, n = v => String(v || '0').split('.').reduce((a, q) => a * 1000 + (+q || 0), 0);
+    if (w0 && !w0.parada && n(w0.VER) > n(VER)) { console.log('[JM] seguir ' + VER + ' descartada: ya va la ' + w0.VER); return; }
+  }
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', SEGUIDORES = { 'Don Rascaditas': { pega: true }, 'Best Mage': { pega: false, modos: true } }, KEY = '__jmSeguir2On';
   let YO = 'Don Rascaditas';
@@ -293,6 +301,24 @@
     for (const e of all) { if (!esMalo(e.textContent)) continue; const r = e.getBoundingClientRect(); const dx = Math.round((r.x + r.width / 2 - ra.x - ra.width / 2) / T), dy = Math.round((r.y - ra.y) / T), dist = Math.max(Math.abs(dx), Math.abs(dy)); if (!b || dist < b.dist) b = { dx, dy, dist }; }
     return b;
   }
+  // Best Mage con Lady cuando no hay dragons. Solo clics (el juego busca el camino); lo que no le mueve queda vetado hasta que se mueva
+  const J = { h: '', t: 0, k: '', malas: new Set() };
+  function miSitio() { try { const mm = document.getElementById('minimap'); if (!mm || !mm.width) return ''; const c = miSitio.c || (miSitio.c = document.createElement('canvas')); c.width = c.height = 41; const q = c.getContext('2d', { willReadFrequently: true }); q.drawImage(mm, (mm.width >> 1) - 20, (mm.height >> 1) - 20, 41, 41, 0, 0, 41, 41); const d = q.getImageData(0, 0, 41, 41).data; let h = 7; for (let i = 0; i < d.length; i += 4) h = (h * 31 + d[i] * 3 + d[i + 1] * 5 + d[i + 2]) | 0; return String(h); } catch (e) { return ''; } }
+  function junto(o, d, ds) {
+    const t = Date.now(), h = miSitio(); if (h !== J.h) { J.h = h; J.malas.clear(); J.k = ''; } else if (J.k && t - J.t > 700) { J.malas.add(J.k); J.k = ''; if (J.malas.size > 24) J.malas.clear(); }
+    const dm = (x, y) => ds.length ? Math.min(...ds.map(q => Math.max(Math.abs(q.dx - x), Math.abs(q.dy - y)))) : 9, lad = (x, y) => Math.max(Math.abs(o.dx - x), Math.abs(o.dy - y));
+    const pegado = dm(0, 0) <= 1; if (d >= 1 && d <= (ds.length ? 3 : 2) && !pegado) return;      // bien colocado
+    if (d > (ds.length ? 3 : 2)) { if (cd('junto', 300)) { J.k = ''; casilla(o.dx, o.dy); S.n.clic++; } return; }      // lejos: directo a su casilla (siempre pisable); se para solo al llegar cerca
+    if (J.k || !cd('junto', 450)) return;      // aquí: cerca de Lady pero con un bicho pegado
+    let best = null;
+    for (let x = o.dx - 3; x <= o.dx + 3; x++) for (let y = o.dy - 3; y <= o.dy + 3; y++) {
+      if ((!x && !y) || Math.abs(x) > 7 || Math.abs(y) > 5) continue; const L = lad(x, y); if (L < 1 || L > 3 || J.malas.has(x + '_' + y) || dm(x, y) === 0) continue;
+      const sc = (dm(x, y) <= 1 ? -30 : 0) + Math.min(dm(x, y), 3) * 3 - Math.max(Math.abs(x), Math.abs(y)) * 2 - Math.abs(L - 2) * 3; if (!best || sc > best.sc) best = { x, y, sc };
+    }
+    if (pegado && d <= 3 && best && dm(best.x, best.y) <= 1) return;      // rodeado: mejor quieto y curando
+    if (!best || J.malas.size >= 8) return;
+    J.k = best.x + '_' + best.y; J.t = t; casilla(best.x, best.y); S.n.clic++;
+  }
   function seguir() {
     const o = offset(); if (!o) return;
     if (SEGUIDORES[YO].pega) pegar();
@@ -307,6 +333,7 @@
     visto = { dx: o.dx, dy: o.dy, t: Date.now() };
     if (modo() === 'distancia' || (SEGUIDORES[YO].modos && dragonesVista().length)) {                                 // Best Mage cazando: 2-3 casillas detrás, nunca encima
       const d = Math.max(Math.abs(o.dx), Math.abs(o.dy));
+      const vis = dragonesVista(); if (!vis.some(q => q.fuego)) { junto(o, d, vis.filter(q => Math.max(Math.abs(q.dx), Math.abs(q.dy)) <= 5)); return; }   // sin dragons: pegadito a Lady
       const dr = dragonCerca();
       if (dr && dr.dist <= 1 && d <= 3 && cd('aparta', 600)) { flecha({ dx: -sg(dr.dx) || (Math.random() < .5 ? 1 : -1) * (dr.dy ? 1 : 0), dy: -sg(dr.dy) }); S.n.aparta = (S.n.aparta || 0) + 1; S.L('me aparto del dragon (' + dr.dx + ',' + dr.dy + ')'); return; }
       const ds = dragonesVista();
@@ -570,6 +597,7 @@
   const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),200)'], { type: 'text/javascript' })));
   w.onmessage = tick;
   S.stop = () => { try { vbt.remove(); document.removeEventListener('keydown', tecla, true); document.removeEventListener('mousedown', tecla, true); document.removeEventListener('mousedown', manoV, true); document.removeEventListener('keydown', manoV, true); pb.remove(); window.removeEventListener('keydown', onKs, true); window.removeEventListener('keyup', onKs, true); } catch (e) {} for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'contextmenu']) window.removeEventListener(t, tapaClic, true); window.removeEventListener('keydown', tapaF1, true); window.removeEventListener('keyup', tapaF1, true); w.terminate(); bt.remove(); hb2.remove(); rb.remove(); vb.remove(); document.removeEventListener('mousedown', onDown, true); document.removeEventListener('keydown', onKey, true); vuelca(); };
+  { const st0 = S.stop; S.stop = () => { S.parada = true; return st0 && st0(); }; }
   S.L('v' + VER + ' activa'); console.log('[Minibia Seguir JM] v' + VER + ' activa (solo Don)');
 })();
 
