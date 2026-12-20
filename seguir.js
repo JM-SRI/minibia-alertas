@@ -1,4 +1,8 @@
-// Minibia SEGUIR JM — v3.13.0 (20-12-2026): Best Mage en JUNTO pasa solo a comportarse como A DISTANCIA mientras haya dragons/djinns a la vista.
+// Minibia SEGUIR JM — v3.14.0 (20-12-2026, CEO: «que Don ataque a todo lo que vea en Battle, y que no persiga»):
+//   · DON ataca todo lo de Battle MENOS jugadores, NPC y Demon Skeletons. Si un bicho no baja de vida en 5 s (no llega), prueba con otro.
+//   · ⛔ Los jugadores salen «LVL 48 [ED]» y esJugador solo conocía «[48]»: corregido para los tres.
+//   · DON y BEST MAGE siempre en STAND. En trío se apaga la caza de scarabs de Don (era ella la que ponía Chase).
+// v3.13.0 (20-12-2026): Best Mage en JUNTO pasa solo a comportarse como A DISTANCIA mientras haya dragons/djinns a la vista.
 //   Lady manda al servidor cada 5 min qué versión lleva (evento VER por el canal de la ruta), para poder comprobarlo sin mirar su pantalla.
 // v3.12.0 (20-12-2026, CEO: «blue djinns, que cada uno al menos le meta un hit»): objetivos = dragons Y DJINNS
 //   (Blue/Green Djinn, Marid, Efreet). Con djinns cada uno pasa al que aún no ha golpeado; luego remata al más herido. En Lady solo cambia
@@ -82,7 +86,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '3.13.0';
+  const VER = '3.14.0';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', SEGUIDORES = { 'Don Rascaditas': { pega: true }, 'Best Mage': { pega: false, modos: true } }, KEY = '__jmSeguir2On';
   let YO = 'Don Rascaditas';
@@ -113,28 +117,36 @@
   }
   const battle = () => [...document.querySelectorAll('#battle-window .battle-window-target-wrapper')].filter(w => w.offsetParent && getComputedStyle(w).display !== 'none');
   const nm = w => ((w.querySelector('.battle-window-target-title') || {}).textContent || w.textContent || '').trim();
-  const esJugador = w => /\b(Lady Flow|Don Rascaditas|Matadorr|Best Mage)\b/.test(w.textContent) || /\[\d{1,4}\]/.test(w.textContent) || !!w.querySelector('[class*=skull],[class*=party],[class*=guild]');
+  const esJugador = w => /\b(Lady Flow|Don Rascaditas|Matadorr|Best Mage)\b/.test(w.textContent) || /\[\d{1,4}\]|LVL\s*\d+\s*\[[A-Z]{1,3}\]/i.test(w.textContent) || !!w.querySelector('[class*=skull],[class*=party],[class*=guild]');
   const pcOf = w => { const hb = w.querySelector('.battle-window-target-stats-bar.health'); const v = hb ? parseFloat(hb.style.width) : NaN; return isNaN(v) ? 100 : v; };
   function pita() { try { const a = new AudioContext(), g = a.createGain(); g.gain.value = 0.15; g.connect(a.destination); [0, 0.35].forEach(d => { const os = a.createOscillator(); os.frequency.value = 740; os.connect(g); os.start(a.currentTime + d); os.stop(a.currentTime + d + 0.2); }); } catch (e) {} }
 
   const MALO = /dragon|djinn|marid|efreet/i, DJINN = /djinn|marid|efreet/i;
   const vidaYo = () => { const e = document.querySelector('#health-bar .percentage'), m = e && e.textContent.match(/(\d+)\s*\/\s*(\d+)/); return m ? +m[1] : 0; };
+  const NPCS = /^(Melchior|Alesar|Yaman|Baa'?leal|Malor|Gabel|Bo'?ques|Fa'?hradin|Haroun|Nah'?Bob|Umar|Ubaid|Rata'?mari|Sandra|Chrystal|Frederik|Jack Fate)$/i;
+  // a quién puede atacar el bot de este personaje
+  const esObj = w => { const n = nm(w); if (!n || esJugador(w) || /demon skeleton/i.test(n)) return false; if (MALO.test(n)) return true; return charName() === 'Don Rascaditas' && !/LVL\s*\d/i.test(w.textContent) && !NPCS.test(n); };
+  function quietoParado() { const a = document.querySelector('button.chase-mode-btn.active'); if (a && /^Stand/.test(a.title)) return; const b = document.querySelector('button.chase-mode-btn[title^="Stand"]'); if (b) { b.click(); S.L('modo STAND (no perseguir)'); } }
+  function liberaDon() { const d = window.__DR; if (!d) return; try { if (d.stop) d.stop(); } catch (e) {} try { Object.defineProperty(d, 'worker', { configurable: true, get() { return {}; }, set(w) { w.terminate(); } }); } catch (e) {} window.__DR = null; S.L('en trío: caza de scarabs de Don apagada'); }
   // GOLPEADOS: aproximado. Cuenta como golpeado si lo he tenido marcado ≥ ms seguidos y le ha bajado la vida mientras tanto.
   const gol = new WeakMap();
   function ficha(w) { const pc = pcOf(w), n = nm(w); let g = gol.get(w); if (!g || g.n !== n || pc > g.pc + 30) { g = { n, pc, t0: 0, pc0: pc, dado: false }; gol.set(w, g); } g.pc = pc; return g; }
   function cuentaGolpe(ds, tg, ms) { const t = Date.now(); for (const w of ds) { const g = ficha(w); if (w !== tg) { g.t0 = 0; continue; } if (!g.t0) { g.t0 = t; g.pc0 = g.pc; } if (!g.dado && t - g.t0 >= ms && g.pc < g.pc0) { g.dado = true; S.n.golpes = (S.n.golpes || 0) + 1; } } }
   function elige(ds, tg) {   // a quién toca; null = seguir con el que tengo
-    const her = ds.slice().sort((a, b) => pcOf(a) - pcOf(b)), dj = her.filter(w => DJINN.test(nm(w)));
+    const now = Date.now(); if (tg && ds.includes(tg)) { const g = ficha(tg); if (g.t0 && now - g.t0 > 5000 && g.pc >= g.pc0) g.skip = now + 8000; }
+    const her = ds.filter(w => !(ficha(w).skip > now)).sort((a, b) => pcOf(a) - pcOf(b)), dj = her.filter(w => DJINN.test(nm(w)));
+    if (tg && ficha(tg).skip > now) return dj.find(w => !ficha(w).dado) || her[0] || null;      // no le llego: otro
     if (tg && DJINN.test(nm(tg)) && !ficha(tg).dado) return null;
     const sin = dj.find(w => w !== tg && !ficha(w).dado); if (sin) return sin;
     const h = her[0]; return h && h !== tg && (!tg || pcOf(h) <= pcOf(tg) - 10) ? h : null;
   }
   function pegar() {
-    const ms = battle().filter(w => !esJugador(w) && MALO.test(nm(w)) && pcOf(w) > 0); if (!ms.length) return;
+    const ms = battle().filter(w => esObj(w) && pcOf(w) > 0); if (!ms.length) return;
     const tg = ms.find(w => /red/i.test(w.style.border || ''));
-    if (tg) { const pc = pcOf(tg); if (pc > 0 && pc <= 25 && vidaYo() > 700 && cd('hmm', 2000)) { press('F8'); S.n.hmm++; S.L('HMM F8 → ' + nm(tg) + ' al ' + pc + '%'); } }
-    cuentaGolpe(ms, tg, 2500); const herido = elige(ms, tg);
-    if (herido && cd('atk', 1500)) {
+    if (tg) { const pc = pcOf(tg); if (MALO.test(nm(tg)) && pc > 0 && pc <= 25 && vidaYo() > 700 && cd('hmm', 2000)) { press('F8'); S.n.hmm++; S.L('HMM F8 → ' + nm(tg) + ' al ' + pc + '%'); } }
+    if (tg) ficha(tg).int = 0; cuentaGolpe(ms, tg, 2500); const herido = elige(ms, tg);
+    if (herido && cd('atk', 1500)) { const g = ficha(herido); if ((g.int = (g.int || 0) + 1) >= 3) { g.int = 0; g.skip = Date.now() + 60000; }      // 3 clics sin marcarse: fuera 1 min
+
       { const r = herido.getBoundingClientRect(); clickAt(herido, r.x + r.width / 2, r.y + r.height / 2); S.n.atk++; S.L('al de Lady → ' + nm(herido) + ' al ' + pcOf(herido) + '%'); }
     }
   }
@@ -410,7 +422,7 @@
 
   function noSummons(yo) {
     const tg = battle().find(w => /red/i.test(w.style.border || '')); if (!tg) return;
-    const n = nm(tg), mal = /demon skeleton/i.test(n) || (yo !== LIDER && !esJugador(tg) && !MALO.test(n));
+    const n = nm(tg), mal = /demon skeleton/i.test(n) || (yo !== LIDER && !esJugador(tg) && !esObj(tg));
     if (mal && cd('escT', 1200)) { const o = { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true, view: window }; document.body.dispatchEvent(new KeyboardEvent('keydown', o)); setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keyup', o)), 40); S.L('ESC: no ataco a ' + n); }
   }
 
@@ -420,7 +432,7 @@
   window.addEventListener('keydown', tapaF1, true); window.addEventListener('keyup', tapaF1, true);
   const tapaClic = ev => {
     if (ev.isTrusted) return; const w = ev.target && ev.target.closest && ev.target.closest('#battle-window .battle-window-target-wrapper'); if (!w) return;
-    if (!MALO.test(nm(w)) && trio()) { ev.stopImmediatePropagation(); ev.preventDefault(); if (cd('logClic', 5000)) S.L('clic de un bot a «' + nm(w) + '» bloqueado (solo dragons)'); }
+    if (!esObj(w) && trio()) { ev.stopImmediatePropagation(); ev.preventDefault(); if (cd('logClic', 5000)) S.L('clic de un bot a «' + nm(w) + '» bloqueado (solo dragons)'); }
   };
   for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'contextmenu']) window.addEventListener(t, tapaClic, true);
 
@@ -437,7 +449,7 @@
   let ocupado = false;
   function tick() {
     if (ocupado) return; ocupado = true;
-    try { const yo = charName(); if (SEGUIDORES[yo]) YO = yo; if (yo === LIDER || SEGUIDORES[yo]) noSummons(yo); if (yo === LIDER && trio()) { pegaLady(); recula(); } if (yo === LIDER && cd('ver', 300000)) { guarda([Date.now(), 'VER', VER + '_' + ((window.__jmCura || {}).VER || 'sincura'), 'A']); vuelca(); } if (cd('material', 5000)) material(); if (yo === LIDER && window.__LF && cd('libera', 3000) && trio()) libera(); if (S.on && SEGUIDORES[yo]) seguir(); if (yo === 'Best Mage' && hmmOn()) hmmDragons(); if (cd('pintaH', 1000)) { pintaH(); pintaV(); } if (yo === LIDER) { if (!recOn() && trio() && cd('autoRec', 5000)) rb.onclick(); if (recOn() && cd('grabar', 1000)) grabar(); if (recOn() && cd('vista', 2000)) vista(); if (recOn() && cd('dragones', 1000)) { const nd = battle().filter(w => /dragon/i.test(nm(w)) && pcOf(w) > 0).length; if (nd !== G.nd) { guarda([Date.now(), 'DRAGONES', nd + '@' + G.x + '_' + G.y, 'A']); G.nd = nd; } } if (cd('vuelca', 3000)) vuelca(); if (cd('pintaR', 1000)) pintaR(); } if (cd('pinta', 1000)) pinta(); }
+    try { const yo = charName(); if (SEGUIDORES[yo]) YO = yo; if (yo === LIDER || SEGUIDORES[yo]) noSummons(yo); if (yo === LIDER && trio()) { pegaLady(); recula(); } if (yo === LIDER && cd('ver', 300000)) { guarda([Date.now(), 'VER', VER + '_' + ((window.__jmCura || {}).VER || 'sincura'), 'A']); vuelca(); } if (cd('material', 5000)) material(); if (yo === LIDER && window.__LF && cd('libera', 3000) && trio()) libera(); if (S.on && SEGUIDORES[yo]) { if (yo === 'Don Rascaditas' && window.__DR && cd('liberaDon', 3000) && trio()) liberaDon(); if (cd('stand', 3000)) quietoParado(); seguir(); } if (yo === 'Best Mage' && hmmOn()) hmmDragons(); if (cd('pintaH', 1000)) { pintaH(); pintaV(); } if (yo === LIDER) { if (!recOn() && trio() && cd('autoRec', 5000)) rb.onclick(); if (recOn() && cd('grabar', 1000)) grabar(); if (recOn() && cd('vista', 2000)) vista(); if (recOn() && cd('dragones', 1000)) { const nd = battle().filter(w => /dragon/i.test(nm(w)) && pcOf(w) > 0).length; if (nd !== G.nd) { guarda([Date.now(), 'DRAGONES', nd + '@' + G.x + '_' + G.y, 'A']); G.nd = nd; } } if (cd('vuelca', 3000)) vuelca(); if (cd('pintaR', 1000)) pintaR(); } if (cd('pinta', 1000)) pinta(); }
     catch (e) { S.err = String(e); } finally { ocupado = false; }
   }
   const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),200)'], { type: 'text/javascript' })));
