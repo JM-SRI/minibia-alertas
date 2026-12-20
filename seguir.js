@@ -98,7 +98,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '3.18.2';
+  const VER = '3.19.0';   // 20-12-2026 (CEO: «no atacas a los demon skeleton»): fuera el veto; era por los summons. Si Best Mage vuelve a invocarlos, reponerlo
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', SEGUIDORES = { 'Don Rascaditas': { pega: true }, 'Best Mage': { pega: false, modos: true } }, KEY = '__jmSeguir2On';
   let YO = 'Don Rascaditas';
@@ -137,7 +137,7 @@
   const vidaYo = () => { const e = document.querySelector('#health-bar .percentage'), m = e && e.textContent.match(/(\d+)\s*\/\s*(\d+)/); return m ? +m[1] : 0; };
   const NPCS = /^(Melchior|Alesar|Yaman|Baa'?leal|Malor|Gabel|Bo'?ques|Fa'?hradin|Haroun|Nah'?Bob|Umar|Ubaid|Rata'?mari|Sandra|Chrystal|Frederik|Jack Fate)$/i;
   // a quién puede atacar el bot de este personaje
-  const esObj = w => { const n = nm(w); if (!n || esJugador(w) || /demon skeleton/i.test(n)) return false; if (MALO.test(n)) return true; return !/LVL\s*\d/i.test(w.textContent) && !NPCS.test(n); };
+  const esObj = w => { const n = nm(w); if (!n || esJugador(w)) return false; if (MALO.test(n)) return true; return !/LVL\s*\d/i.test(w.textContent) && !NPCS.test(n); };
   let malosT = 0, malosN = new Set();
   const esMalo = t => { t = t.trim(); if (!t) return false; const n = Date.now(); if (n - malosT > 250) { malosT = n; malosN = new Set(battle().filter(esObj).map(nm)); } return malosN.has(t); };   // etiqueta en pantalla = bicho atacable de Battle
   function quietoParado() { const a = document.querySelector('button.chase-mode-btn.active'); if (a && /^Stand/.test(a.title)) return; const b = document.querySelector('button.chase-mode-btn[title^="Stand"]'); if (b) { b.click(); S.L('modo STAND (no perseguir)'); } }
@@ -537,7 +537,7 @@
 
   function noSummons(yo) {
     const tg = battle().find(w => /red/i.test(w.style.border || '')); if (!tg) return;
-    const n = nm(tg), mal = /demon skeleton/i.test(n) || (yo !== LIDER && !esJugador(tg) && !esObj(tg));
+    const n = nm(tg), mal = yo !== LIDER && !esJugador(tg) && !esObj(tg);
     if (mal && cd('escT', 1200)) { const o = { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true, view: window }; document.body.dispatchEvent(new KeyboardEvent('keydown', o)); setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keyup', o)), 40); S.L('ESC: no ataco a ' + n); }
   }
 
