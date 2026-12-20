@@ -63,8 +63,9 @@
 //   (el fluid va con su propio contador). BEST MAGE: sio al 85% y mana fluid con < 900 cazando.
 // v3.8.0 (20-12-2026, CEO: blue djinns): mass healing y HMM de knights cuentan también DJINNS (Blue/Green Djinn, Marid, Efreet).
 //   Full defense sigue siendo solo con ≥ 2 dragons; con djinns, full attack.
+// v3.8.1 (20-12-2026, CEO: «que los cure por debajo del 80%»): sio de Best Mage al 80% (antes 85).
 (() => {
-  const VER = '3.8.0';
+  const VER = '3.8.1';
   const MALO = /dragon|djinn|marid|efreet/i;
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
@@ -100,7 +101,7 @@
   const S = window.__jmCura = { VER, CHARS, last: {}, n: { fluid: 0, exura: 0, utani: 0, uh: 0 }, err: null };
   const cd = (k, ms, t) => { if (t - (S.last[k] || 0) < ms) return false; S.last[k] = t; return true; };
 
-  const SIO = { 'Lady Flow': 'F7', 'Don Rascaditas': 'F8' }, SIO_PC = 85, SIO_MANA = 70;
+  const SIO = { 'Lady Flow': 'F7', 'Don Rascaditas': 'F8' }, SIO_PC = 80, SIO_MANA = 70;
   let hpAnt = null;
   function mago() {
     const h = bar('health-bar'), m = bar('mana-bar'); if (!h || h.v <= 0 || !m) return;
