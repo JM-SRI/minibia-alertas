@@ -64,8 +64,10 @@
 // v3.8.0 (20-12-2026, CEO: blue djinns): mass healing y HMM de knights cuentan también DJINNS (Blue/Green Djinn, Marid, Efreet).
 //   Full defense sigue siendo solo con ≥ 2 dragons; con djinns, full attack.
 // v3.8.1 (20-12-2026, CEO: «que los cure por debajo del 80%»): sio de Best Mage al 80% (antes 85).
+// v3.9.0 (20-12-2026): COMIDA — Best Mage estaba a Food 00:00 diciendo «como (comida conocida)»: había aprendido mal el dibujo y le daba
+//   clic en bucle sin tirar exevo pan. Ahora comprueba que la Food SUBE; a los 3 clics sin subir olvida ese dibujo para siempre.
 (() => {
-  const VER = '3.8.1';
+  const VER = '3.9.0';
   const MALO = /dragon|djinn|marid|efreet/i;
   if (window.__jmCura && window.__jmCura.stop) { try { window.__jmCura.stop(); } catch (e) {} }
 
@@ -139,17 +141,25 @@
     setTimeout(() => { el.dispatchEvent(new PointerEvent('pointerup', { ...o, buttons: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true })); el.dispatchEvent(new MouseEvent('mouseup', { ...o, buttons: 0 })); el.dispatchEvent(new MouseEvent('contextmenu', { ...o, buttons: 0 })); }, 50);
     S.n.come = (S.n.come || 0) + 1;
   }
+  const noCom = () => { try { return JSON.parse(localStorage.getItem('__jmNoComidas') || '[]'); } catch (e) { return []; } };
+  function noEsComida(h) { localStorage.setItem(KCOM, JSON.stringify(comidas().filter(q => q !== h))); const N = noCom(); if (!N.includes(h)) { N.push(h); localStorage.setItem('__jmNoComidas', JSON.stringify(N.slice(-60))); } S.ult = 'eso no era comida: olvidado'; }
   let antes = null;
   function come() {
+    const fAhora = comida();
+    if (S.probando) {
+      if (fAhora !== null && fAhora > S.probando.f + 0.05) S.fallosCom = 0;
+      else if ((S.fallosCom = (S.fallosCom || 0) + 1) >= 3) { noEsComida(S.probando.h); S.fallosCom = 0; }
+      S.probando = null;
+    }
     const sabidas = comidas(), ss = slots();
     const x = ss.find(s => sabidas.includes(huellaSlot(s)));
-    if (x) { usaSlot(x); S.ult = 'como (comida conocida)'; return true; }
+    if (x) { S.probando = { h: huellaSlot(x), f: fAhora === null ? 0 : fAhora }; usaSlot(x); S.ult = 'como (comida conocida)'; return true; }
     S.ult = 'no reconozco comida: espero al exevo pan para aprenderla'; return false;
   }
   function antesDelPan() { antes = new Map(slots().map(s => [s, { h: huellaSlot(s), c: cuenta(s) }])); }
   function despuesDelPan() {
     if (!antes) return; const ss = slots();
-    const nuevo = ss.find(s => { const a = antes.get(s); const h = huellaSlot(s); return h && (!a || a.h !== h || cuenta(s) > a.c); });
+    const nuevo = ss.find(s => { const a = antes.get(s); const h = huellaSlot(s); return h && !noCom().includes(h) && (!a || a.h !== h || cuenta(s) > a.c); });
     antes = null; if (!nuevo) { S.ult = 'exevo pan: no veo qué casilla cambió'; return; }
     const h = huellaSlot(nuevo), L = comidas(); if (h && !L.includes(h)) { L.push(h); localStorage.setItem(KCOM, JSON.stringify(L.slice(-30))); }
     S.comidaVista = ['aprendida ' + L.length]; usaSlot(nuevo); S.ult = 'APRENDIDA la comida y me la como';
