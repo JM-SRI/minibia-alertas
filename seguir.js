@@ -1,4 +1,6 @@
-// Minibia SEGUIR JM — v3.12.0 (20-12-2026, CEO: «blue djinns, que cada uno al menos le meta un hit»): objetivos = dragons Y DJINNS
+// Minibia SEGUIR JM — v3.13.0 (20-12-2026): Best Mage en JUNTO pasa solo a comportarse como A DISTANCIA mientras haya dragons/djinns a la vista.
+//   Lady manda al servidor cada 5 min qué versión lleva (evento VER por el canal de la ruta), para poder comprobarlo sin mirar su pantalla.
+// v3.12.0 (20-12-2026, CEO: «blue djinns, que cada uno al menos le meta un hit»): objetivos = dragons Y DJINNS
 //   (Blue/Green Djinn, Marid, Efreet). Con djinns cada uno pasa al que aún no ha golpeado; luego remata al más herido. En Lady solo cambia
 //   lo que marcó el bot, nunca lo que marcas tú. Recular y cono de fuego siguen siendo SOLO de dragons. HMM de Don al ≤25%: solo con vida > 700.
 //   Actualizador: ya NO usa la API de GitHub (60/hora por IP: la agotaba y se quedaba ciego) sino raw cada 60 s, y solo sube de versión.
@@ -80,7 +82,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '3.12.0';
+  const VER = '3.13.0';
   if (window.__jmSeguir && window.__jmSeguir.stop) { try { window.__jmSeguir.stop(); } catch (e) {} }
   const LIDER = 'Lady Flow', SEGUIDORES = { 'Don Rascaditas': { pega: true }, 'Best Mage': { pega: false, modos: true } }, KEY = '__jmSeguir2On';
   let YO = 'Don Rascaditas';
@@ -267,7 +269,7 @@
     busca = null;
     if (o.dx || o.dy) dir = Math.abs(o.dx) >= Math.abs(o.dy) ? { dx: sg(o.dx), dy: 0 } : { dx: 0, dy: sg(o.dy) };   // hacia dónde se ha ido Lady (recto)
     visto = { dx: o.dx, dy: o.dy, t: Date.now() };
-    if (modo() === 'distancia') {                                 // Best Mage cazando: 2-3 casillas detrás, nunca encima
+    if (modo() === 'distancia' || (SEGUIDORES[YO].modos && dragonesVista().length)) {                                 // Best Mage cazando: 2-3 casillas detrás, nunca encima
       const d = Math.max(Math.abs(o.dx), Math.abs(o.dy));
       const dr = dragonCerca();
       if (dr && dr.dist <= 1 && d <= 3 && cd('aparta', 600)) { flecha({ dx: -sg(dr.dx) || (Math.random() < .5 ? 1 : -1) * (dr.dy ? 1 : 0), dy: -sg(dr.dy) }); S.n.aparta = (S.n.aparta || 0) + 1; S.L('me aparto del dragon (' + dr.dx + ',' + dr.dy + ')'); return; }
@@ -435,7 +437,7 @@
   let ocupado = false;
   function tick() {
     if (ocupado) return; ocupado = true;
-    try { const yo = charName(); if (SEGUIDORES[yo]) YO = yo; if (yo === LIDER || SEGUIDORES[yo]) noSummons(yo); if (yo === LIDER && trio()) { pegaLady(); recula(); } if (cd('material', 5000)) material(); if (yo === LIDER && window.__LF && cd('libera', 3000) && trio()) libera(); if (S.on && SEGUIDORES[yo]) seguir(); if (yo === 'Best Mage' && hmmOn()) hmmDragons(); if (cd('pintaH', 1000)) { pintaH(); pintaV(); } if (yo === LIDER) { if (!recOn() && trio() && cd('autoRec', 5000)) rb.onclick(); if (recOn() && cd('grabar', 1000)) grabar(); if (recOn() && cd('vista', 2000)) vista(); if (recOn() && cd('dragones', 1000)) { const nd = battle().filter(w => /dragon/i.test(nm(w)) && pcOf(w) > 0).length; if (nd !== G.nd) { guarda([Date.now(), 'DRAGONES', nd + '@' + G.x + '_' + G.y, 'A']); G.nd = nd; } } if (cd('vuelca', 3000)) vuelca(); if (cd('pintaR', 1000)) pintaR(); } if (cd('pinta', 1000)) pinta(); }
+    try { const yo = charName(); if (SEGUIDORES[yo]) YO = yo; if (yo === LIDER || SEGUIDORES[yo]) noSummons(yo); if (yo === LIDER && trio()) { pegaLady(); recula(); } if (yo === LIDER && cd('ver', 300000)) { guarda([Date.now(), 'VER', VER + '_' + ((window.__jmCura || {}).VER || 'sincura'), 'A']); vuelca(); } if (cd('material', 5000)) material(); if (yo === LIDER && window.__LF && cd('libera', 3000) && trio()) libera(); if (S.on && SEGUIDORES[yo]) seguir(); if (yo === 'Best Mage' && hmmOn()) hmmDragons(); if (cd('pintaH', 1000)) { pintaH(); pintaV(); } if (yo === LIDER) { if (!recOn() && trio() && cd('autoRec', 5000)) rb.onclick(); if (recOn() && cd('grabar', 1000)) grabar(); if (recOn() && cd('vista', 2000)) vista(); if (recOn() && cd('dragones', 1000)) { const nd = battle().filter(w => /dragon/i.test(nm(w)) && pcOf(w) > 0).length; if (nd !== G.nd) { guarda([Date.now(), 'DRAGONES', nd + '@' + G.x + '_' + G.y, 'A']); G.nd = nd; } } if (cd('vuelca', 3000)) vuelca(); if (cd('pintaR', 1000)) pintaR(); } if (cd('pinta', 1000)) pinta(); }
     catch (e) { S.err = String(e); } finally { ocupado = false; }
   }
   const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),200)'], { type: 'text/javascript' })));
