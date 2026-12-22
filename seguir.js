@@ -102,7 +102,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '3.20.0';   // 20-12-2026 (CEO: «no atacas a los demon skeleton»): fuera el veto; era por los summons. Si Best Mage vuelve a invocarlos, reponerlo
+  const VER = '3.20.1';   // 22-12-2026 (CEO: «desde este punto hasta arriba dando vueltas»): una vez, se guardan aparte los puntos viejos y la vuelta empieza de cero   // 20-12-2026 (CEO: «no atacas a los demon skeleton»): fuera el veto; era por los summons. Si Best Mage vuelve a invocarlos, reponerlo
   {  // una copia más vieja nunca pisa a una más nueva que está en marcha (la extensión sigue metiendo la suya)
     const w0 = window.__jmSeguir, n = v => String(v || '0').split('.').reduce((a, q) => a * 1000 + (+q || 0), 0);
     if (w0 && !w0.parada && n(w0.VER) > n(VER)) { console.log('[JM] seguir ' + VER + ' descartada: ya va la ' + w0.VER); return; }
@@ -474,6 +474,7 @@
 
   // ---- VUELTAS de Lady
   const KV = '__jmVueltas', KVON = '__jmVueltasOn', LP = 41, HP = 20;
+  if (localStorage.getItem('__jmVueltasReset') !== '2') { const v0 = localStorage.getItem(KV); if (v0) localStorage.setItem('__jmVueltas_viejos_' + Date.now(), v0); localStorage.removeItem(KV); localStorage.setItem(KVON, '0'); localStorage.setItem('__jmVueltasReset', '2'); }
   let VP = null; const P = { i: 0, dir: 1, mano: 0, clic: 0, t0: 0, dm: 0, perdido: 0, atasco: 0, caza: 0, falta: 0, txt: '' };
   const puntosV = () => { if (!VP) { try { VP = JSON.parse(localStorage.getItem(KV) || 'null'); } catch (e) {} if (!VP || !VP.p) VP = { z: G.z, p: [] }; } return VP; };
   const guardaV = () => { try { localStorage.setItem(KV, JSON.stringify(VP)); } catch (e) { VP.p.splice(0, 10); } };
