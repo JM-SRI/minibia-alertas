@@ -102,7 +102,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '3.21.0';   // 22-12-2026 (CEO: «al final habrá que poner que persigan… atacar a los dos a la vez y estar coordinados»): Lady y Don en CHASE, Best Mage en STAND; los dos knights convergen en el bicho más tocado (cambian si otro está 3% más bajo); Don no se mueve tras Lady mientras pega (si ella está a ≤6)   // 22-12-2026 (CEO: «desde este punto hasta arriba dando vueltas»): una vez, se guardan aparte los puntos viejos y la vuelta empieza de cero   // 20-12-2026 (CEO: «no atacas a los demon skeleton»): fuera el veto; era por los summons. Si Best Mage vuelve a invocarlos, reponerlo
+  const VER = '3.22.0';   // 22-12-2026 (CEO: «no le estás esperando al mago, va muy rápido Lady»): en VUELTAS Lady se para en seco (clic en su casilla) y no sigue hasta tener a Best Mage a ≤3 y a Don a ≤4 en pantalla (90 s sin verlos → se apaga)   // 22-12-2026 (CEO: «al final habrá que poner que persigan… atacar a los dos a la vez y estar coordinados»): Lady y Don en CHASE, Best Mage en STAND; los dos knights convergen en el bicho más tocado (cambian si otro está 3% más bajo); Don no se mueve tras Lady mientras pega (si ella está a ≤6)   // 22-12-2026 (CEO: «desde este punto hasta arriba dando vueltas»): una vez, se guardan aparte los puntos viejos y la vuelta empieza de cero   // 20-12-2026 (CEO: «no atacas a los demon skeleton»): fuera el veto; era por los summons. Si Best Mage vuelve a invocarlos, reponerlo
   {  // una copia más vieja nunca pisa a una más nueva que está en marcha (la extensión sigue metiendo la suya)
     const w0 = window.__jmSeguir, n = v => String(v || '0').split('.').reduce((a, q) => a * 1000 + (+q || 0), 0);
     if (w0 && !w0.parada && n(w0.VER) > n(VER)) { console.log('[JM] seguir ' + VER + ' descartada: ya va la ' + w0.VER); return; }
@@ -499,6 +499,12 @@
   }
   const apagaV = m => { localStorage.setItem(KVON, '0'); P.txt = m; S.L('VUELTAS apagadas: ' + m); };
   function clicMapa(dx, dy) { const mm = document.getElementById('minimap'), r = mm.getBoundingClientRect(), k = r.width / mm.width; clickAt(mm, r.x + (mm.width / 2 + 0.5 + dx) * k, r.y + (mm.height / 2 + 0.5 + dy) * k); }
+  function distA(n) {      // casillas (la mayor de x/y) de Lady a la etiqueta de n en pantalla; null si no se ve
+    const cw = document.getElementById('canvas-id'), sc = document.getElementById('screen'); if (!cw || !sc) return null;
+    const T = sc.getBoundingClientRect().width / 15, all = [...cw.querySelectorAll('div,span')].filter(e => !e.children.length && e.offsetParent);
+    const yo = all.find(e => e.textContent.trim() === LIDER), el = all.find(e => e.textContent.trim() === n); if (!yo || !el) return null;
+    const a = yo.getBoundingClientRect(), b = el.getBoundingClientRect(); return Math.max(Math.abs(Math.round((b.x + b.width / 2 - a.x - a.width / 2) / T)), Math.abs(Math.round((b.y - a.y) / T)));
+  }
   function vueltas() {
     const t = Date.now(); if (!vueltasOn()) { apuntaV(); return; }
     const V = puntosV(), N = V.p.length; if (N < 3) return apagaV('camina antes un rato: hay ' + N + ' puntos');
@@ -509,6 +515,9 @@
     if (+h[1] < +h[2] * 0.6) { P.txt = 'curando'; P.t0 = 0; return; }
     const B = battle(); if (!['Best Mage', 'Don Rascaditas'].every(n => B.some(w => nm(w).startsWith(n)))) { if (!P.falta) P.falta = t; P.txt = 'espero a los otros'; P.t0 = 0; if (t - P.falta > 60000) apagaV('faltan Don o Best Mage'); return; } P.falta = 0;
     const cerca = cercanos().filter(q => q.d <= 5); if (cerca.length) { if (!P.caza) P.caza = t; const sum = cerca.length * 1000 + B.filter(esObj).reduce((a, w) => a + pcOf(w), 0); if (sum !== P.sum) { P.sum = sum; P.caza = t; } if (t - P.caza < 10000) { P.txt = 'matando'; P.t0 = 0; return; } } else P.caza = 0;
+    const dB = distA('Best Mage'), dD = distA('Don Rascaditas');
+    if (dB === null || dB > 3 || dD === null || dD > 4) { if (!P.espera) P.espera = t; P.txt = 'espero a ' + (dB === null || dB > 3 ? 'Best Mage' + (dB === null ? '' : ' (' + dB + ')') : 'Don' + (dD === null ? '' : ' (' + dD + ')')); P.t0 = 0; P.clic = 0; if (P.anda && t - P.anda < 15000) { P.anda = 0; clicMapa(0, 0); }      // para en seco: clic en su propia casilla
+      if (t - P.espera > 90000) apagaV('no llegan Best Mage o Don'); return; } P.espera = 0;
     const m = mapaCod(); if (!m) return; let o = null;
     for (let k = 0; k < 3 && !o; k++) { const q = V.p[P.i = Math.max(0, Math.min(N - 1, P.i))]; o = buscaV(m, q.q, q.x - (G.fx || 0), q.y - (G.fy || 0)); if (!o) sig(N); }
     if (!o) { P.txt = 'no reconozco el sitio'; if (++P.perdido >= 5) apagaV('no reconozco dónde estoy'); return; } P.perdido = 0;
@@ -517,14 +526,14 @@
     if (d <= 4) { P.atasco = 0; P.t0 = 0; sig(N); return; }
     if (!P.t0 || d < P.dm - 1.5) { P.t0 = t; P.dm = d; }
     else if (t - P.t0 > 8000) { P.t0 = 0; P.clic = 0; sig(N); if (++P.atasco >= 6) apagaV('atascada'); return; }
-    if (t - P.clic > 3500 || P.ult !== P.i) { P.clic = t; P.ult = P.i; clicMapa(o.dx, o.dy); S.n.vueltas = (S.n.vueltas || 0) + 1; }
+    if (t - P.clic > 3500 || P.ult !== P.i) { P.clic = t; P.ult = P.i; clicMapa(o.dx, o.dy); P.anda = t; S.n.vueltas = (S.n.vueltas || 0) + 1; }
   }
   function sig(N) { P.i += P.dir; if (P.i >= N) { P.i = N - 2; P.dir = -1; } else if (P.i < 0) { P.i = 1; P.dir = 1; } }
   const manoV = ev => { if (ev.isTrusted && ev.target !== vbt && (ev.type === 'mousedown' ? ev.target && ev.target.closest && ev.target.closest('#screen,#canvas-id,#minimap') : /^Arrow|^Numpad[1-9]$/.test(ev.code || ''))) P.mano = Date.now(); };
   const vbt = document.createElement('div');
   vbt.style.cssText = 'position:fixed;right:8px;bottom:72px;z-index:2147483000;font:bold 12px system-ui,sans-serif;padding:4px 10px;border-radius:6px;cursor:pointer;user-select:none;color:#fff;display:none';
   const pintaVu = () => { vbt.style.display = charName() === LIDER ? '' : 'none'; const n = puntosV().p.length; vbt.textContent = '🔁 VUELTAS ' + (vueltasOn() ? 'ON · ' + P.txt : 'OFF · ' + n + ' puntos' + (P.txt && !vueltasOn() && /^[^p]/.test(P.txt) ? ' · ' + P.txt : '')); vbt.style.background = vueltasOn() ? '#2e7d32' : '#555'; };
-  vbt.onclick = () => { if (vueltasOn()) apagaV(''); else { const V = puntosV(); localStorage.setItem(KVON, '1'); Object.assign(P, { i: V.p.length - 1, dir: -1, mano: 0, clic: 0, t0: 0, perdido: 0, atasco: 0, caza: 0, falta: 0, txt: 'empiezo' }); S.L('VUELTAS ON'); } pintaVu(); };
+  vbt.onclick = () => { if (vueltasOn()) apagaV(''); else { const V = puntosV(); localStorage.setItem(KVON, '1'); Object.assign(P, { i: V.p.length - 1, dir: -1, mano: 0, clic: 0, t0: 0, perdido: 0, atasco: 0, caza: 0, falta: 0, espera: 0, txt: 'empiezo' }); S.L('VUELTAS ON'); } pintaVu(); };
   document.body.appendChild(vbt); document.addEventListener('mousedown', manoV, true); document.addEventListener('keydown', manoV, true);
 
   // ---- LOOT LIST del juego
