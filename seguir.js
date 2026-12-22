@@ -102,7 +102,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '3.20.1';   // 22-12-2026 (CEO: «desde este punto hasta arriba dando vueltas»): una vez, se guardan aparte los puntos viejos y la vuelta empieza de cero   // 20-12-2026 (CEO: «no atacas a los demon skeleton»): fuera el veto; era por los summons. Si Best Mage vuelve a invocarlos, reponerlo
+  const VER = '3.21.0';   // 22-12-2026 (CEO: «al final habrá que poner que persigan… atacar a los dos a la vez y estar coordinados»): Lady y Don en CHASE, Best Mage en STAND; los dos knights convergen en el bicho más tocado (cambian si otro está 3% más bajo); Don no se mueve tras Lady mientras pega (si ella está a ≤6)   // 22-12-2026 (CEO: «desde este punto hasta arriba dando vueltas»): una vez, se guardan aparte los puntos viejos y la vuelta empieza de cero   // 20-12-2026 (CEO: «no atacas a los demon skeleton»): fuera el veto; era por los summons. Si Best Mage vuelve a invocarlos, reponerlo
   {  // una copia más vieja nunca pisa a una más nueva que está en marcha (la extensión sigue metiendo la suya)
     const w0 = window.__jmSeguir, n = v => String(v || '0').split('.').reduce((a, q) => a * 1000 + (+q || 0), 0);
     if (w0 && !w0.parada && n(w0.VER) > n(VER)) { console.log('[JM] seguir ' + VER + ' descartada: ya va la ' + w0.VER); return; }
@@ -148,19 +148,20 @@
   const esObj = w => { const n = nm(w); if (!n || esJugador(w)) return false; if (MALO.test(n)) return true; return !/LVL\s*\d/i.test(w.textContent) && !NPCS.test(n); };
   let malosT = 0, malosN = new Set();
   const esMalo = t => { t = t.trim(); if (!t) return false; const n = Date.now(); if (n - malosT > 250) { malosT = n; malosN = new Set(battle().filter(esObj).map(nm)); } return malosN.has(t); };   // etiqueta en pantalla = bicho atacable de Battle
-  function quietoParado() { const a = document.querySelector('button.chase-mode-btn.active'); if (a && /^Stand/.test(a.title)) return; const b = document.querySelector('button.chase-mode-btn[title^="Stand"]'); if (b) { b.click(); S.L('modo STAND (no perseguir)'); } }
+  const caballero = () => charName() !== 'Best Mage';
+  function quietoParado() { const m = caballero() ? 'Chase' : 'Stand'; S.nolejos = S.chase = m === 'Chase'; const a = document.querySelector('button.chase-mode-btn.active'); if (a && a.title.startsWith(m)) return; const b = document.querySelector('button.chase-mode-btn[title^="' + m + '"]'); if (b) { b.click(); S.L('modo ' + m.toUpperCase()); } }
   function liberaDon() { const d = window.__DR; if (!d) return; try { if (d.stop) d.stop(); } catch (e) {} try { Object.defineProperty(d, 'worker', { configurable: true, get() { return {}; }, set(w) { w.terminate(); } }); } catch (e) {} window.__DR = null; S.L('en trío: caza de scarabs de Don apagada'); }
   // GOLPEADOS: aproximado. Cuenta como golpeado si lo he tenido marcado ≥ ms seguidos y le ha bajado la vida mientras tanto.
   const gol = new WeakMap();
   function ficha(w) { const pc = pcOf(w), n = nm(w); let g = gol.get(w); if (!g || g.n !== n || pc > g.pc + 30) { g = { n, pc, t0: 0, pc0: pc, dado: false }; gol.set(w, g); } g.pc = pc; return g; }
   function cuentaGolpe(ds, tg, ms) { const t = Date.now(); for (const w of ds) { const g = ficha(w); if (w !== tg) { g.t0 = 0; continue; } if (!g.t0) { g.t0 = t; g.pc0 = g.pc; } if (!g.dado && t - g.t0 >= ms && g.pc < g.pc0) { g.dado = true; S.n.golpes = (S.n.golpes || 0) + 1; } } }
   function elige(ds, tg) {   // a quién toca; null = seguir con el que tengo
-    const now = Date.now(); if (tg && ds.includes(tg)) { const g = ficha(tg); const lejos = S.peg && S.peg.size && !S.peg.has(nm(tg)) && !S.nolejos; if (g.t0 && g.pc >= g.pc0 && now - g.t0 > (lejos ? 800 : 5000)) g.skip = now + (lejos ? 1500 : 8000); }
-    const her = ds.filter(w => !(ficha(w).skip > now)).sort((a, b) => (S.peg ? S.peg.has(nm(b)) - S.peg.has(nm(a)) : 0) || pcOf(a) - pcOf(b)), dj = her.filter(w => DJINN.test(nm(w)));
+    const now = Date.now(); if (tg && ds.includes(tg)) { const g = ficha(tg); const lejos = S.peg && S.peg.size && !S.peg.has(nm(tg)) && !S.nolejos; if (g.t0 && g.pc >= g.pc0 && now - g.t0 > (lejos ? 800 : S.chase ? 9000 : 5000)) g.skip = now + (lejos ? 1500 : 8000); }
+    const her = ds.filter(w => !(ficha(w).skip > now)).sort((a, b) => (S.peg && !S.chase ? S.peg.has(nm(b)) - S.peg.has(nm(a)) : 0) || pcOf(a) - pcOf(b) || nm(a).localeCompare(nm(b))), dj = her.filter(w => DJINN.test(nm(w)));
     if (tg && ficha(tg).skip > now) return dj.find(w => !ficha(w).dado) || her[0] || null;      // no le llego: otro
     if (tg && DJINN.test(nm(tg)) && !ficha(tg).dado) return null;
     const sin = dj.find(w => w !== tg && !ficha(w).dado); if (sin) return sin;
-    const h = her[0]; return h && h !== tg && (!tg || pcOf(h) <= pcOf(tg) - 10) ? h : null;
+    const h = her[0]; return h && h !== tg && (!tg || pcOf(h) <= pcOf(tg) - (S.chase ? 3 : 10)) ? h : null;
   }
   function cercanos() {   // bichos en pantalla: {n, d} en casillas respecto a mí
     const cw = document.getElementById('canvas-id'), sc = document.getElementById('screen'); if (!cw || !sc) return [];
@@ -323,6 +324,7 @@
     const o = offset(); if (!o) return;
     if (SEGUIDORES[YO].pega) pegar();
     if (o.fuera) return perdida();
+    if (SEGUIDORES[YO].pega && S.chase && Math.max(Math.abs(o.dx), Math.abs(o.dy)) <= 6 && battle().some(w => /red/i.test(w.style.border || '') && esObj(w))) return;      // pegando: que persiga el juego
     if (busca) {
       S.L('Lady otra vez a la vista (' + Math.round((Date.now() - busca.t) / 1000) + ' s)');
       if (busca.ult && Date.now() - busca.tu < 4500) { if (busca.ult === 'lado' && busca.lado) busca.d = busca.lado; apunta(busca.k, busca.ult); }
