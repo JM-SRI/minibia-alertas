@@ -67,7 +67,7 @@
 // v3.9.0 (20-12-2026): COMIDA — Best Mage estaba a Food 00:00 diciendo «como (comida conocida)»: había aprendido mal el dibujo y le daba
 //   clic en bucle sin tirar exevo pan. Ahora comprueba que la Food SUBE; a los 3 clics sin subir olvida ese dibujo para siempre.
 (() => {
-  const VER = '3.10.1';   // 22-12-2026 (CEO: «la exura solamente cuando tengas más de 300 de maná… guardar el maná para cuando te notes paralizado»): knights, exura solo con maná > 300   // 22-12-2026 (CEO: «tomas mana fluid hasta que vayas creando las HMMs»): Best Mage con menos de 40 HMM en la barra bebe mana fluid hasta 1200 para fabricar (adori gran F1); nunca si le quedan ≤20 fluids   // sio al 60% (CEO «por debajo del 60% basta») · 20-12-2026 (CEO): exura de los knights a <750 (antes 900): se quedaban sin maná por arañazos
+  const VER = '3.10.2';   // 23-12-2026: el mínimo de 300 de maná para el exura de los knights solo en trío (con Best Mage en Battle); cazando solos, exura como siempre   // 22-12-2026 (CEO: «la exura solamente cuando tengas más de 300 de maná… guardar el maná para cuando te notes paralizado»): knights, exura solo con maná > 300   // 22-12-2026 (CEO: «tomas mana fluid hasta que vayas creando las HMMs»): Best Mage con menos de 40 HMM en la barra bebe mana fluid hasta 1200 para fabricar (adori gran F1); nunca si le quedan ≤20 fluids   // sio al 60% (CEO «por debajo del 60% basta») · 20-12-2026 (CEO): exura de los knights a <750 (antes 900): se quedaban sin maná por arañazos
   const MALO = /dragon|djinn|marid|efreet/i;
   {  // una copia más vieja nunca pisa a una más nueva que está en marcha (la extensión sigue metiendo la suya)
     const w0 = window.__jmCura, n = v => String(v || '0').split('.').reduce((a, q) => a * 1000 + (+q || 0), 0);
@@ -226,7 +226,7 @@
       const nDr = dragonesVivos(); defensa(nDr || ([...document.querySelectorAll('#battle-window .battle-window-target-wrapper')].some(w => w.offsetParent && MALO.test(w.textContent)) ? 1 : 0), t);
       if (c.uh && h.v <= 550) { if (cd('obj', 1000, t)) { press(c.uh.key); S.n.uh++; } if (cd('lfluid', 1000, t)) setTimeout(() => { press('F2'); S.n.fluid++; }, 150); }
       // el exura va aparte (hechizo): sin parar mientras falte vida
-      if (c.exura && m && h.v < Math.min(750, h.max - 30) && (!FLE.size || h.v < 700) && m.v > 300 && cd('exura', 1000, t)) { press(c.exura.key); S.n.exura++; }
+      if (c.exura && m && h.v < Math.min(750, h.max - 30) && (!FLE.size || h.v < 700) && m.v >= ([...document.querySelectorAll('#battle-window .battle-window-target-title')].some(e => /\bBest Mage\b/.test(e.textContent)) ? 301 : c.exura.mana) && cd('exura', 1000, t)) { press(c.exura.key); S.n.exura++; }
       // varios dragons: HMM (F8) al dragon marcado hasta que quede uno
       if (h.v > 700) {
         const rows = [...document.querySelectorAll('#battle-window .battle-window-target-wrapper')].filter(w => w.offsetParent && MALO.test(w.textContent));
