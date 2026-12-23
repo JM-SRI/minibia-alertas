@@ -67,7 +67,7 @@
 // v3.9.0 (20-12-2026): COMIDA — Best Mage estaba a Food 00:00 diciendo «como (comida conocida)»: había aprendido mal el dibujo y le daba
 //   clic en bucle sin tirar exevo pan. Ahora comprueba que la Food SUBE; a los 3 clics sin subir olvida ese dibujo para siempre.
 (() => {
-  const VER = '3.10.8';   // 23-12-2026: Best Mage hacía exevo pan y no se lo comía (pan, carne y ham vetados en __jmNoComidas, porque miraba si Food subía minutos después de comer, cuando ya había bajado): ahora lo mira a los 1,5 s; se vacía el veto una vez (copia en __jmNoComidas_viejas), solo se veta con Food < 7, no se mezcla pan con runa, y si el pan no se reconoce espera 4 min (máx 3 seguidos, luego cada 30 min)   // 23-12-2026 (CEO: «solamente exevo pan, comer cuando le falte y UHs»): arreglado 3.10.6 — con el botón HMM en ON, Best Mage solo seguía con utamo vita, mana fluid y anillo; ahora sin Lady/Don en Battle nunca. Full attack solo si la caza de larvas está en marcha. Comida: por debajo de 10 min come lo que tenga y, si no tiene, UN exevo pan, hasta pasar de 10 (así no llena la mochila)   // 23-12-2026 (CEO: «que deje de hacer utamo vita»): Best Mage solo (sin Lady ni Don en Battle) va como fuera de caza: sin utamo vita ni mana fluid; solo exura gran y UH   // 23-12-2026 (CEO: «que ataque a full con la sword y se cure exura si la vida baja de 300, F2»): Best Mage solo pone FULL ATTACK cada 30 s; exura gran F2 por debajo de 300 (ya estaba)   // 23-12-2026 (CEO: «que haga UH con F1 cuando tenga 600 de maná, así va apretando toda la noche»): Best Mage sin Lady ni Don en Battle fabrica con F1 desde 600 de maná (con vida > 70%); en trío sigue en 1200   // 23-12-2026: Best Mage solo bebe mana fluid para fabricar HMM con Lady o Don en Battle (cazando larvas solo, no)   // 23-12-2026: el mínimo de 300 de maná para el exura de los knights solo en trío (con Best Mage en Battle); cazando solos, exura como siempre   // 22-12-2026 (CEO: «la exura solamente cuando tengas más de 300 de maná… guardar el maná para cuando te notes paralizado»): knights, exura solo con maná > 300   // 22-12-2026 (CEO: «tomas mana fluid hasta que vayas creando las HMMs»): Best Mage con menos de 40 HMM en la barra bebe mana fluid hasta 1200 para fabricar (adori gran F1); nunca si le quedan ≤20 fluids   // sio al 60% (CEO «por debajo del 60% basta») · 20-12-2026 (CEO): exura de los knights a <750 (antes 900): se quedaban sin maná por arañazos
+  const VER = '3.10.9';   // 23-12-2026 comer con el gesto que sí funciona en la mochila (nota del 20-nov: pasar el ratón por encima y mantener el botón derecho 70 ms). FRENO: si un bocado no sube Food, NO se crea más pan en 30 min (hizo 5 seguidos porque el clic no comía)   // 23-12-2026: Best Mage hacía exevo pan y no se lo comía (pan, carne y ham vetados en __jmNoComidas, porque miraba si Food subía minutos después de comer, cuando ya había bajado): ahora lo mira a los 1,5 s; se vacía el veto una vez (copia en __jmNoComidas_viejas), solo se veta con Food < 7, no se mezcla pan con runa, y si el pan no se reconoce espera 4 min (máx 3 seguidos, luego cada 30 min)   // 23-12-2026 (CEO: «solamente exevo pan, comer cuando le falte y UHs»): arreglado 3.10.6 — con el botón HMM en ON, Best Mage solo seguía con utamo vita, mana fluid y anillo; ahora sin Lady/Don en Battle nunca. Full attack solo si la caza de larvas está en marcha. Comida: por debajo de 10 min come lo que tenga y, si no tiene, UN exevo pan, hasta pasar de 10 (así no llena la mochila)   // 23-12-2026 (CEO: «que deje de hacer utamo vita»): Best Mage solo (sin Lady ni Don en Battle) va como fuera de caza: sin utamo vita ni mana fluid; solo exura gran y UH   // 23-12-2026 (CEO: «que ataque a full con la sword y se cure exura si la vida baja de 300, F2»): Best Mage solo pone FULL ATTACK cada 30 s; exura gran F2 por debajo de 300 (ya estaba)   // 23-12-2026 (CEO: «que haga UH con F1 cuando tenga 600 de maná, así va apretando toda la noche»): Best Mage sin Lady ni Don en Battle fabrica con F1 desde 600 de maná (con vida > 70%); en trío sigue en 1200   // 23-12-2026: Best Mage solo bebe mana fluid para fabricar HMM con Lady o Don en Battle (cazando larvas solo, no)   // 23-12-2026: el mínimo de 300 de maná para el exura de los knights solo en trío (con Best Mage en Battle); cazando solos, exura como siempre   // 22-12-2026 (CEO: «la exura solamente cuando tengas más de 300 de maná… guardar el maná para cuando te notes paralizado»): knights, exura solo con maná > 300   // 22-12-2026 (CEO: «tomas mana fluid hasta que vayas creando las HMMs»): Best Mage con menos de 40 HMM en la barra bebe mana fluid hasta 1200 para fabricar (adori gran F1); nunca si le quedan ≤20 fluids   // sio al 60% (CEO «por debajo del 60% basta») · 20-12-2026 (CEO): exura de los knights a <750 (antes 900): se quedaban sin maná por arañazos
   const MALO = /dragon|djinn|marid|efreet/i;
   {  // una copia más vieja nunca pisa a una más nueva que está en marcha (la extensión sigue metiendo la suya)
     const w0 = window.__jmCura, n = v => String(v || '0').split('.').reduce((a, q) => a * 1000 + (+q || 0), 0);
@@ -148,9 +148,10 @@
   const cuenta = s => +((s.querySelector('.count') || {}).textContent || 1) || 1;
   function usaSlot(x) {
     const r = x.getBoundingClientRect(), o = { bubbles: true, cancelable: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, button: 2, view: window };
-    const el = x.querySelector('canvas') || x;
-    el.dispatchEvent(new PointerEvent('pointerdown', { ...o, buttons: 2, pointerId: 1, pointerType: 'mouse', isPrimary: true })); el.dispatchEvent(new MouseEvent('mousedown', { ...o, buttons: 2 }));
-    setTimeout(() => { el.dispatchEvent(new PointerEvent('pointerup', { ...o, buttons: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true })); el.dispatchEvent(new MouseEvent('mouseup', { ...o, buttons: 0 })); el.dispatchEvent(new MouseEvent('contextmenu', { ...o, buttons: 0 })); }, 50);
+    const el = x.querySelector('canvas') || x, P = { pointerId: 1, pointerType: 'mouse', isPrimary: true }, ov = { ...o, button: 0, buttons: 0 };
+    el.dispatchEvent(new PointerEvent('pointermove', { ...ov, ...P })); el.dispatchEvent(new MouseEvent('mouseover', ov)); el.dispatchEvent(new MouseEvent('mousemove', ov));
+    setTimeout(() => { el.dispatchEvent(new PointerEvent('pointerdown', { ...o, buttons: 2, ...P })); el.dispatchEvent(new MouseEvent('mousedown', { ...o, buttons: 2 })); }, 80);
+    setTimeout(() => { el.dispatchEvent(new PointerEvent('pointerup', { ...o, buttons: 0, ...P })); el.dispatchEvent(new MouseEvent('mouseup', { ...o, buttons: 0 })); el.dispatchEvent(new MouseEvent('contextmenu', { ...o, buttons: 0 })); }, 150);
     S.n.come = (S.n.come || 0) + 1;
   }
   const noCom = () => { try { return JSON.parse(localStorage.getItem('__jmNoComidas') || '[]'); } catch (e) { return []; } };
@@ -163,8 +164,8 @@
     const x = comible(); if (!x) { S.ult = 'no reconozco comida: espero al exevo pan para aprenderla'; return false; }
     const h = huellaSlot(x), f0 = comida(); usaSlot(x); S.ult = 'como (comida conocida)';
     setTimeout(() => { const f1 = comida(); if (f0 === null || f1 === null) return;
-      if (f1 > f0 + 0.05) { fallos[h] = 0; return; }
-      salta[h] = Date.now() + 60000;      // lleno o no es comida: un minuto sin tocarla
+      if (f1 > f0 + 0.05) { fallos[h] = 0; S.comeMal = 0; return; }
+      S.comeMal = Date.now(); salta[h] = Date.now() + 60000;      // lleno o no es comida: un minuto sin tocarla
       if (f0 < 7 && (fallos[h] = (fallos[h] || 0) + 1) >= 3) { noEsComida(h); fallos[h] = 0; } }, 1500);
     return true;
   }
@@ -174,7 +175,7 @@
     const nuevo = ss.find(s => { const a = antes.get(s); const h = huellaSlot(s); return h && !noCom().includes(h) && (!a || a.h !== h || cuenta(s) > a.c); });
     antes = null; if (!nuevo) { S.panMal = (S.panMal || 0) + 1; S.ult = 'exevo pan: no veo qué casilla cambió (' + S.panMal + ')'; return; } S.panMal = 0;
     const h = huellaSlot(nuevo), L = comidas(); if (h && !L.includes(h)) { L.push(h); localStorage.setItem(KCOM, JSON.stringify(L.slice(-30))); }
-    S.comidaVista = ['aprendida ' + L.length]; usaSlot(nuevo); S.ult = 'APRENDIDA la comida y me la como';
+    S.comidaVista = ['aprendida ' + L.length]; const f0 = comida(); usaSlot(nuevo); S.ult = 'APRENDIDA la comida y me la como'; setTimeout(() => { const f1 = comida(); if (f0 !== null && f1 !== null) S.comeMal = f1 > f0 + 0.05 ? 0 : Date.now(); }, 1500);
   }
   let diag = null;
   function diagnostico() {
@@ -219,7 +220,7 @@
   function tick() {
     try {
       if (charName() === 'Best Mage') { try { const f = comida(); S.food = f; const t = Date.now(), mm = bar('mana-bar');
-      if (f !== null && f < 10) { if (t - (S.tPan || 0) < 2500) {} else if (comible()) { if (cd('come', 3000, t)) come(); } else if (mm && mm.v >= 300 && t - (S.tRuna || 0) > 3000 && cd('pan', !S.panMal ? 10000 : S.panMal < 3 ? 240000 : 1800000, t)) { S.tPan = t; antesDelPan(); press('H'); S.ult = 'exevo pan (food ' + f.toFixed(1) + ')'; setTimeout(() => { try { despuesDelPan(); } catch (e) {} }, 1500); } } } catch (e) {}
+      if (f !== null && f < 10) { if (t - (S.tPan || 0) < 2500) {} else if (comible()) { if (cd('come', 3000, t)) come(); } else if (S.comeMal && t - S.comeMal < 1800000) { S.ult = 'no consigo comer: pan parado'; } else if (mm && mm.v >= 300 && t - (S.tRuna || 0) > 3000 && cd('pan', !S.panMal ? 10000 : S.panMal < 3 ? 240000 : 1800000, t)) { S.tPan = t; antesDelPan(); press('H'); S.ult = 'exevo pan (food ' + f.toFixed(1) + ')'; setTimeout(() => { try { despuesDelPan(); } catch (e) {} }, 1500); } } } catch (e) {}
       try { const d = document.querySelector('div[style*="2147483646"]'); if (d && /^COMIDA/.test(d.textContent)) d.remove(); } catch (e) {} return mago(); }
       const c = CHARS[charName()]; if (!c) return;
       const h = bar('health-bar'), m = bar('mana-bar'); if (!h || h.v <= 0) return;
