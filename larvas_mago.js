@@ -2,7 +2,7 @@
 // @name         BEST MAGE — LARVAS A ESPADA (23-12-2026, CEO: «quítale a Best Mage todo lo que está haciendo y que cace, le dejo con sword»)
 // Copia de larvas_ladyflow 1.2.1. Su F1 es adori gran: aquí NO se pulsa F1, se ataca con clic en la fila de Battle.
 // @namespace    ladyflow
-// @version      1.2.3
+// @version      1.2.4
 // @description  v1.2.3: pegado a un agujero ya no se queda clavado con «ruta: 0 puntos»: sale andando casilla a casilla. v1.2.1: buscar la posición ya no congela la pestaña (causaba «la página no responde» y Reconnecting fuera de la cueva). v1.2.0: ZONAS — detecta sola si está en larvas (Ankrahmun) o en Cyclopolis planta 8 (ruta de Matadorr/Best Mage, sin orcos ni caracol, evita escaleras y fuego); fuera de la cueva espera y se engancha al entrar. v1.1.2: si 2 veces seguidas (en 10 s) no puede quitar vida a la larva (está en otro lado), deja de atacar 6 s y sigue la ruta para acercarse. v1.1.1: zona prohibida del agujero central a 4 casillas (con 7 la ruta se quedaba en 1 punto); si la ruta sale muy corta se rehace. v1.1.0: botón PARAR/SEGUIR caza abajo a la izquierda (la cura sigue siempre); el aviso de objeto al lado ya NO para el bot (solo staff, anti-bot y te nombran). v1.0.9: con 'Reconnecting'/'You have been reconnected' sigue andando: 60 s sin hacer caso a alertas ni al aviso de staff (el chat se repinta). v1.0.8: al apartarse, solo hacia el lado contrario al agujero (nunca cruzándolo). v1.0.7: dentro de la zona del agujero se aparta SIEMPRE (también pegando), eligiendo la casilla más lejos del agujero; si no encuentra, flecha en dirección contraria. v1.0.6: nunca quieto — con 'There is no way' suelta la larva inalcanzable 3 s y sigue la ruta (o salta al siguiente punto); espera por larvas sin enganchar 4 s (antes 8); atasco a los 2 s. v1.0.5: aprende — desde la 2ª vuelta salta 2 de cada 3 vueltas los puntos donde nunca sale nada (y donde más salen espera más); agujero del centro 33164,32684 (baja a scarabs) prohibido en 7 casillas + chase fuera a ≤2 casillas; también se evita la marca de 33153,32686. v1.0.4: con una larva en Battle no sigue la ruta, va a por ella (solo si en 8 s no puede atacar a ninguna sigue andando). v1.0.3: con cualquier alerta de la extensión Alertas JM (objeto al lado, staff, anti-bot, te nombran) se queda QUIETO 2 min (sigue curando y pegando) y luego sigue solo. v1.0.2: chase SIEMPRE puesto (también cerca de agujeros); si en 2,5 s no le quita vida (bloqueado) cambia a la más cercana. v1.0.1: la lista de amigos (Chancellor en VIP) ya no dispara el QUIETO. v1.0 (13-12-2026): copia de MAGO MALO LARVAS v1.2 para Lady Flow (knight). Ataca con F1 (más cercano), chase siempre, recorre TODA la cueva de larvas de Ankrahmun (planta 8) con el mapa guardado, evita agujeros. NO cura: la curación va aparte (extensión Minibia Curación JM: F2 fluid <100, F3 exura <150, F4 utani hur maná >85). Bucles en Worker para que siga con la ventana minimizada. Graba el recorrido en localStorage "__ladyflow_trail".
 // @match        https://minibia.com/play*
 // @run-at       document-idle
@@ -124,12 +124,17 @@ function path(s, g) {
   if (!P.has(G)) return null; const out = []; let c = G; while (c && c !== K(s.x, s.y)) { out.unshift(c.split(',').map(Number)); const p = P.get(c); c = p && p.join(','); } return out;
 }
 // v1.2.3: siguiente casilla para salir de la zona prohibida de un agujero. Prueba sin acercarse a 1 casilla; si no hay paso, solo evita el agujero.
+function amplio(x0, y0) {   // v1.2.4: ¿hay sitio para andar desde aquí? Corta a las 60 casillas (calcular la ruta entera aquí congelaba la pestaña)
+  const D = new Set([K(x0, y0)]), q = [[x0, y0]]; let h = 0;
+  while (h < q.length && q.length < 60) { const [x, y] = q[h++]; for (const [ax, ay] of DIRS) { const nx = x + ax, ny = y + ay, k = K(nx, ny); if (D.has(k) || !walk(nx, ny) || (ax && ay && (!walk(nx, y) || !walk(x, ny)))) continue; D.add(k); q.push([nx, ny]); } }
+  return q.length >= 60;
+}
 function salida(s) {
   const hd = (x, y) => Math.min(99, ...S.HOLES.map(h => Math.max(Math.abs(h[0] - x), Math.abs(h[1] - y))));
   for (const min of [2, 1]) {
     const ok = (x, y) => FLOOR.has(L.px(x, y, 8)) && hd(x, y) >= min, P = new Map([[K(s.x, s.y), null]]), q = [[s.x, s.y]]; let h = 0;
     while (h < q.length && q.length < 600) { const [x, y] = q[h++];
-      if (walk(x, y) && buildTour({ x, y }).length) { let c = [x, y], a; while ((a = P.get(K(c[0], c[1]))) && !(a[0] === s.x && a[1] === s.y)) c = a; return a ? c : null; }
+      if (walk(x, y) && amplio(x, y)) { let c = [x, y], a; while ((a = P.get(K(c[0], c[1]))) && !(a[0] === s.x && a[1] === s.y)) c = a; return a ? c : null; }
       for (const [ax, ay] of DIRS) { const nx = x + ax, ny = y + ay, k = K(nx, ny); if (P.has(k) || !ok(nx, ny) || (ax && ay && (!ok(nx, y) || !ok(x, ny)))) continue; P.set(k, [x, y]); q.push([nx, ny]); } }
   }
   return null;
@@ -202,8 +207,9 @@ function walker() {
   if (S.danger(pos.x, pos.y)) {   // v1.0.7: apartarse SIEMPRE, también pegando (antes no encontraba casilla y se quedaba clavado al lado del agujero)
     const h = S.HOLES.map(h => [h, Math.max(Math.abs(h[0] - pos.x), Math.abs(h[1] - pos.y))]).sort((a, b) => a[1] - b[1])[0][0];
     const hd = (x, y) => Math.max(Math.abs(h[0] - x), Math.abs(h[1] - y));
+    if (Date.now() - W.lastClick <= 700) return;
     const sal = salida(pos);   // v1.2.3: primero, camino real hasta fuera de la zona (sin paredes ni pisar el agujero), de casilla en casilla
-    if (sal) { if (Date.now() - W.lastClick > 700) { W.lastClick = Date.now(); screenClick(sal[0] - pos.x, sal[1] - pos.y); S.L('⚠ zona agujero → salgo por ' + sal); } return; }
+    if (sal) { W.lastClick = Date.now(); screenClick(sal[0] - pos.x, sal[1] - pos.y); S.L('⚠ zona agujero → salgo por ' + sal); return; }
     let b = null, bs = -1e9; for (let dx = -6; dx <= 6; dx++) for (let dy = -4; dy <= 4; dy++) { const x = pos.x + dx, y = pos.y + dy; if (!FLOOR.has(L.px(x, y, 8)) || hd(x, y) <= 1) continue; if (dx * (pos.x - h[0]) + dy * (pos.y - h[1]) <= 0) continue; /* solo hacia el lado contrario al agujero, nunca cruzándolo */ const sc = hd(x, y) * 3 - (Math.abs(dx) + Math.abs(dy)); if (sc > bs) { bs = sc; b = [dx, dy]; } }
     if (Date.now() - W.lastClick > 700) { W.lastClick = Date.now();
       if (b) { screenClick(b[0], b[1]); S.L('⚠ zona agujero → me aparto (' + b + ')'); }
