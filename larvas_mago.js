@@ -2,7 +2,7 @@
 // @name         BEST MAGE — LARVAS A ESPADA (23-12-2026, CEO: «quítale a Best Mage todo lo que está haciendo y que cace, le dejo con sword»)
 // Copia de larvas_ladyflow 1.2.1. Su F1 es adori gran: aquí NO se pulsa F1, se ataca con clic en la fila de Battle.
 // @namespace    ladyflow
-// @version      1.2.1
+// @version      1.2.2
 // @description  v1.2.1: buscar la posición ya no congela la pestaña (causaba «la página no responde» y Reconnecting fuera de la cueva). v1.2.0: ZONAS — detecta sola si está en larvas (Ankrahmun) o en Cyclopolis planta 8 (ruta de Matadorr/Best Mage, sin orcos ni caracol, evita escaleras y fuego); fuera de la cueva espera y se engancha al entrar. v1.1.2: si 2 veces seguidas (en 10 s) no puede quitar vida a la larva (está en otro lado), deja de atacar 6 s y sigue la ruta para acercarse. v1.1.1: zona prohibida del agujero central a 4 casillas (con 7 la ruta se quedaba en 1 punto); si la ruta sale muy corta se rehace. v1.1.0: botón PARAR/SEGUIR caza abajo a la izquierda (la cura sigue siempre); el aviso de objeto al lado ya NO para el bot (solo staff, anti-bot y te nombran). v1.0.9: con 'Reconnecting'/'You have been reconnected' sigue andando: 60 s sin hacer caso a alertas ni al aviso de staff (el chat se repinta). v1.0.8: al apartarse, solo hacia el lado contrario al agujero (nunca cruzándolo). v1.0.7: dentro de la zona del agujero se aparta SIEMPRE (también pegando), eligiendo la casilla más lejos del agujero; si no encuentra, flecha en dirección contraria. v1.0.6: nunca quieto — con 'There is no way' suelta la larva inalcanzable 3 s y sigue la ruta (o salta al siguiente punto); espera por larvas sin enganchar 4 s (antes 8); atasco a los 2 s. v1.0.5: aprende — desde la 2ª vuelta salta 2 de cada 3 vueltas los puntos donde nunca sale nada (y donde más salen espera más); agujero del centro 33164,32684 (baja a scarabs) prohibido en 7 casillas + chase fuera a ≤2 casillas; también se evita la marca de 33153,32686. v1.0.4: con una larva en Battle no sigue la ruta, va a por ella (solo si en 8 s no puede atacar a ninguna sigue andando). v1.0.3: con cualquier alerta de la extensión Alertas JM (objeto al lado, staff, anti-bot, te nombran) se queda QUIETO 2 min (sigue curando y pegando) y luego sigue solo. v1.0.2: chase SIEMPRE puesto (también cerca de agujeros); si en 2,5 s no le quita vida (bloqueado) cambia a la más cercana. v1.0.1: la lista de amigos (Chancellor en VIP) ya no dispara el QUIETO. v1.0 (13-12-2026): copia de MAGO MALO LARVAS v1.2 para Lady Flow (knight). Ataca con F1 (más cercano), chase siempre, recorre TODA la cueva de larvas de Ankrahmun (planta 8) con el mapa guardado, evita agujeros. NO cura: la curación va aparte (extensión Minibia Curación JM: F2 fluid <100, F3 exura <150, F4 utani hur maná >85). Bucles en Worker para que siga con la ventana minimizada. Graba el recorrido en localStorage "__ladyflow_trail".
 // @match        https://minibia.com/play*
 // @run-at       document-idle
@@ -25,7 +25,7 @@ const ZONES = {
                 box: [33165, 31645, 33320, 31740] },
 };
 let ZN = null;
-const KC = { F1: 112, F2: 113, F3: 114, F4: 115, F5: 116, F7: 118 };
+const KC = { F1: 112, F2: 113, F3: 114, F4: 115, F5: 116, F7: 118, F12: 123 };
 
 const bar = id => { const e = document.querySelector('#' + id + ' .percentage'); const m = e && e.textContent.match(/(\d+)\s*\/\s*(\d+)/); return m ? { v: +m[1], max: +m[2] } : null; };
 const press = k => { const kc = KC[k]; const o = { key: k, code: k, keyCode: kc, which: kc, bubbles: true, cancelable: true, view: window }; document.body.dispatchEvent(new KeyboardEvent('keydown', o)); setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keyup', o)), 40); };
@@ -50,6 +50,37 @@ const S = window.__LF = {
   stop() { if (this.worker) this.worker.terminate(); if (badge) badge.remove(); if (this.btn) this.btn.remove(); }
 };
 const cd = (k, ms) => { const t = Date.now(); if (t - (S.last[k] || 0) < ms) return false; S.last[k] = t; return true; };
+// v1.2.2: F12 con cooldown y aviso configurable.
+// F12 CON COOLDOWN + GANCHO DE AVISO (23-12-2026). Inerte hasta configurarlo desde consola:
+//   __LF.aviso.set({ nombres: ['Fulano'], patrones: ['^pk ', 'te voy a matar'], criaturas: false, ms: 4000 })   ·   __LF.aviso.ver()   ·   __LF.aviso.prueba()
+//   nombres = exactos (sin mayúsculas) · patrones = RegExp · criaturas = también dispara con cualquier bicho de Battle · ms entre 3000 y 5000.
+//   Los nicks propios (los de ME en alertas.js + el personaje activo) nunca disparan: ni en Battle ni en el texto del log.
+const PROPIOS = ['Matadorr', 'Best Mage', 'Lady Flow', 'Don Rascaditas'];
+const teclaCd = (k, ms) => { let t0 = 0; return motivo => { const t = Date.now(); if (t - t0 < ms) return false; t0 = t; press(k); S.L('tecla ' + k + ' · ' + motivo); return true; }; };
+const aviso = (() => {
+  const SK = '__jmAvisoF12Mago', TECLA = 'F12', base = { ms: 4000, nombres: [], patrones: [], criaturas: false };
+  const esc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = p => { try { return new RegExp(p, 'i'); } catch (e) { return new RegExp(esc(p), 'i'); } };
+  let C = base; try { C = { ...base, ...JSON.parse(localStorage.getItem(SK) || '{}') }; } catch (e) {}
+  let RES = [], dispara = () => false;
+  const arma = () => { RES = (C.patrones || []).filter(Boolean).map(re); C.ms = Math.min(5000, Math.max(3000, +C.ms || 4000)); dispara = teclaCd(TECLA, C.ms); };
+  const activo = () => !!((C.nombres || []).length || RES.length || C.criaturas);
+  const yo = () => { const e = document.querySelector('.character-select-row.selected .character-select-name'); return e ? e.textContent.trim() : ''; };
+  const propio = n => { const l = String(n || '').toLowerCase(), y = yo().toLowerCase(); return (!!y && l.includes(y)) || PROPIOS.some(p => l.includes(p.toLowerCase())); };
+  const coincide = n => (C.nombres || []).some(x => String(x).trim().toLowerCase() === n.toLowerCase()) || RES.some(r => r.test(n));
+  const sinPropios = t => [...PROPIOS, yo()].filter(Boolean).reduce((s, p) => s.replace(new RegExp(esc(p), 'gi'), ' '), String(t || ''));
+  const scan = () => { if (!activo()) return; for (const w of battle()) {
+    const n = ((w.querySelector('.battle-window-target-title') || {}).textContent || '').trim(); if (!n || propio(n)) continue;
+    if (coincide(n) || (C.criaturas && MON.test(n))) { dispara('Battle: ' + n); return; } } };
+  const log = e => { const k = e && e.detail && e.detail.kind, why = String((e && e.detail && e.detail.why) || ''); if (!activo() || !why || k === 'antibot') return;
+    const t = sinPropios(why); if (RES.some(r => r.test(t)) || (C.nombres || []).some(x => String(x).trim() && new RegExp('\\b' + esc(String(x).trim()) + '\\b', 'i').test(t))) dispara('log ' + k + ': ' + why.slice(0, 60)); };
+  arma();
+  return { scan, log, ver: () => JSON.parse(JSON.stringify(C)), prueba: () => dispara('prueba'),
+    set(o) { C = { ...C, ...(o || {}) }; try { localStorage.setItem(SK, JSON.stringify(C)); } catch (e) {} arma(); S.L('aviso ' + TECLA + ': ' + (activo() ? 'ON' : 'inerte')); return this.ver(); } };
+})();
+window.addEventListener('jm-alerta', aviso.log);
+S.aviso = aviso;
+{ const st0 = S.stop; S.stop = function () { window.removeEventListener('jm-alerta', aviso.log); return st0.call(this); }; }
 
 /* ---------- localizador (minimapa vs mapa guardado en IndexedDB) ---------- */
 const L = window.__LOC = { map: new Map(), pos: null };
@@ -207,6 +238,7 @@ async function boot() {
   const jobs = [[safe(healAtk), 200], [safe(extras), 250], [safe(walker), 150], [() => loadMap().catch(() => {}), 60000], [safe(fallCheck), 1200], [safe(() => { if (!L.pos) findZone(); }), 8000]].map(([f, ms]) => ({ f, ms, t: 0 }));
   S.worker = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),50)'], { type: 'text/javascript' })));
   S.worker.onmessage = () => { const n = Date.now(); for (const j of jobs) if (n - j.t >= j.ms) { j.t = n; j.f(); } };
+  jobs.push({ f: safe(aviso.scan), ms: 500, t: 0 });   // v1.2.2: aviso F12
   S.L('ON Best Mage larvas a espada (clic en Battle)');
 }
 boot();

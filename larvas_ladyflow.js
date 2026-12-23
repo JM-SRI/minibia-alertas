@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LADY FLOW — LARVAS KNIGHT v1.0
 // @namespace    ladyflow
-// @version      1.8.4
+// @version      1.8.5
 // @description  v1.8.4 (17-12-2026): re-entra también con «session expired»/desconectado (pulsa OK y sigue). v1.8.3 (17-12-2026): si se desloguea, vuelve a entrar sola (personaje → Entrar → Google → OK), un clic cada 30 s; el verificador no se toca. v1.8.2 (17-12-2026): tras una alerta, al minuto sin nada nuevo RETOMA la caza desde limpio (punto de ruta más cercano); la misma alerta repetida en 5 min ya no la vuelve a parar. v1.8.1 (16-12-2026): si no le quita vida a un bicho (tras el muro) lo suelta en todas las zonas; a la 2ª vez 10 s sin atacar y sigue la ruta (si le pegan, vuelve a atacar). v1.8.0 (16-12-2026): con veneno/campo en el pasillo ('There is no way' o atascada) cruza por encima con flechas siguiendo su ruta. v1.7.9 (16-12-2026): sin voz (titulo + ding suave); parada por alerta 1 min y sigue; ya no se para sin alerta visible. v1.7.7 (16-12-2026): si lleva 3 min sin moverse lo dice en voz y en el titulo de la pestaña. v1.7.6 (15-12-2026): rehacer la ruta al acabar cada vuelta (scarabs) congelaba la pestaña hasta 2 min -> tirones y Reconnecting; ahora misma ruta en 0,3 s. v1.6.3: IDÉNTICO a la grabación — no se salta trozos (tras pelear vuelve a la casilla exacta), espera lo mismo que esperó JM (hasta 12 s). v1.6.2: no se aparta de escaleras. v1.6.1: con 3+ bichos busca (hasta 4 casillas) una casilla con solo 2 huecos alrededor — pasillo de 1, esquina — para que nunca le peguen más de 2 (el escudo solo bloquea 2). v1.6.0: RÉPLICA casilla a casilla de la vuelta grabada por JM (flechas, una por casilla); interior del caracol prohibido; aprende los sitios con muro (si no le quita vida, la próxima vez suelta en 2 s). v1.5.5: más fluido — no se queda esperando a bichos que no puede enganchar (2,5 s), suelta al que no le quita vida en 5 s (tras pared, p. ej. en el caracol) y sigue andando; llega a los puntos a 3 casillas. v1.5.4: sigue la ruta de JM punto por punto, sin saltarse nada ni esperar por el mapa de calor viejo de Matadorr — solo espera donde esperó JM. v1.5.3: con 3+ bichos en Battle al pasillo quieto; con 2 o menos los persigue (y al Fire Elemental siempre). v1.5.2: Cyclopolis con la RUTA GRABADA POR JM (8→11 hasta las puertas y vuelta, sin entrar al caracol), esperando 4 s donde él esperaba los spawns. v1.5.1: prioridad Dwarf Guard > Fire Elemental > el más cercano; si al prioritario no le quita vida en 4 s (está en medio, no llega) lo suelta y 15 s solo los de cerca. v1.5.0: la 11 acaba en las puertas (33323,31685, marcado por JM): fuera los puntos de más allá. v1.4.8: círculos azules de spawn (los que parpadean, no los baúles): se acerca a 2 casillas y espera a que salga el bicho (máx. 12 s). v1.4.7: Fire Elemental reconocido. v1.4.6: el fuego se bordea, pero si tapa el camino se pisa; en las escaleras rota por TODAS las casillas de alrededor (un intento desde cada una). v1.4.5: Fire Elemental primero (clic en él en Battle) y SOLO a él se le persigue; a los cyclops y demás, quieto (Stand). v1.4.4: F1 automático con bicho y sin objetivo, también con la caza parada. v1.4.2: MAPA DE CALOR de spawns encima del minimapa (rojo mucho · naranja/amarillo medio · azul poco · negro prohibido), arrancado con las 6 vueltas de Matadorr y aprendiendo solo; en zona caliente espera el spawn, las frías se las salta 2 de cada 3 vueltas (el caracol nunca). v1.4.1: en Cyclopolis anda SOLO con flechas, paso a paso (nada de clics en pantalla ni minimapa). v1.4.0: caja de la 9 hasta arriba. v1.3.9: explora lo no descubierto. v1.3.5: CARACOL entero en la ruta (entrada, pasillo, centro, fondo, salida); si con el clic no avanza en 2,5 s, anda con las flechas. v1.3.4: en Cyclopolis usa la RUTA DE MATADORR (8→9→10→11 hasta las puertas→10→9→8) con sus escaleras, sin los puntos vacíos de sus estadísticas, sin caracol; cuadrado de orcos bien puesto (33256-33282/31651-31678). v1.3.3: Cyclopolis entera 8→11 (hasta las puertas) y vuelta, cambiando de planta cada 2 vueltas; cuadrado de orcos PROHIBIDO; nunca suelta al bicho (sin F1 de 'bloqueado' en Cyclopolis); no lurea: con bichos en Battle no sigue la ruta (espera hasta 15 s); al pasillo solo si está a 2 casillas o menos. v1.3.2: pasillos ya con 2+ bichos (cualquiera) en Battle — se mete en el pasillo y les espera sin perseguir para que le peguen 2 como mucho. v1.3.1: con la caza PARADA o fuera de zona no toca el botón de perseguir (JM jugando a mano). v1.3.0 (14-12-2026): Cyclopolis plantas 8 y 9 — da vueltas en una, cada 2 vueltas baja/sube por la escalera a la otra (si en 90 s no lo consigue, sigue en la que está); con 3+ cyclops en Battle se mete en un pasillo de 1-2 de ancho y aguanta ahí (sin perseguir) para que no le rodeen. v1.2.1: buscar la posición ya no congela la pestaña (causaba «la página no responde» y Reconnecting fuera de la cueva). v1.2.0: ZONAS — detecta sola si está en larvas (Ankrahmun) o en Cyclopolis planta 8 (ruta de Matadorr/Best Mage, sin orcos ni caracol, evita escaleras y fuego); fuera de la cueva espera y se engancha al entrar. v1.1.2: si 2 veces seguidas (en 10 s) no puede quitar vida a la larva (está en otro lado), deja de atacar 6 s y sigue la ruta para acercarse. v1.1.1: zona prohibida del agujero central a 4 casillas (con 7 la ruta se quedaba en 1 punto); si la ruta sale muy corta se rehace. v1.1.0: botón PARAR/SEGUIR caza abajo a la izquierda (la cura sigue siempre); el aviso de objeto al lado ya NO para el bot (solo staff, anti-bot y te nombran). v1.0.9: con 'Reconnecting'/'You have been reconnected' sigue andando: 60 s sin hacer caso a alertas ni al aviso de staff (el chat se repinta). v1.0.8: al apartarse, solo hacia el lado contrario al agujero (nunca cruzándolo). v1.0.7: dentro de la zona del agujero se aparta SIEMPRE (también pegando), eligiendo la casilla más lejos del agujero; si no encuentra, flecha en dirección contraria. v1.0.6: nunca quieto — con 'There is no way' suelta la larva inalcanzable 3 s y sigue la ruta (o salta al siguiente punto); espera por larvas sin enganchar 4 s (antes 8); atasco a los 2 s. v1.0.5: aprende — desde la 2ª vuelta salta 2 de cada 3 vueltas los puntos donde nunca sale nada (y donde más salen espera más); agujero del centro 33164,32684 (baja a scarabs) prohibido en 7 casillas + chase fuera a ≤2 casillas; también se evita la marca de 33153,32686. v1.0.4: con una larva en Battle no sigue la ruta, va a por ella (solo si en 8 s no puede atacar a ninguna sigue andando). v1.0.3: con cualquier alerta de la extensión Alertas JM (objeto al lado, staff, anti-bot, te nombran) se queda QUIETO 2 min (sigue curando y pegando) y luego sigue solo. v1.0.2: chase SIEMPRE puesto (también cerca de agujeros); si en 2,5 s no le quita vida (bloqueado) cambia a la más cercana. v1.0.1: la lista de amigos (Chancellor en VIP) ya no dispara el QUIETO. v1.0 (13-12-2026): copia de MAGO MALO LARVAS v1.2 para Lady Flow (knight). Ataca con F1 (más cercano), chase siempre, recorre TODA la cueva de larvas de Ankrahmun (planta 8) con el mapa guardado, evita agujeros. NO cura: la curación va aparte (extensión Minibia Curación JM: F2 fluid <100, F3 exura <150, F4 utani hur maná >85). Bucles en Worker para que siga con la ventana minimizada. Graba el recorrido en localStorage "__ladyflow_trail".
 // @match        https://minibia.com/play*
 // @run-at       document-idle
@@ -49,7 +49,7 @@ const heatCell = (x, y, z) => HEAT[ck(x, y, z)] || (HEAT[ck(x, y, z)] = { k: 0, 
 const heatOf = (x, y, z) => { const h = HEAT[ck(x, y, z)]; return h && h.v >= 3 ? h.k / h.v : null; };
 const ZZ = () => (ZN ? ZN.z : 8);
 let ZN = null;
-const KC = { F1: 112, F2: 113, F3: 114, F4: 115, F5: 116, F7: 118 };
+const KC = { F1: 112, F2: 113, F3: 114, F4: 115, F5: 116, F6: 117, F7: 118 };
 
 const bar = id => { const e = document.querySelector('#' + id + ' .percentage'); const m = e && e.textContent.match(/(\d+)\s*\/\s*(\d+)/); return m ? { v: +m[1], max: +m[2] } : null; };
 const press = k => { const kc = KC[k]; const o = { key: k, code: k, keyCode: kc, which: kc, bubbles: true, cancelable: true, view: window }; document.body.dispatchEvent(new KeyboardEvent('keydown', o)); setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keyup', o)), 40); };
@@ -73,6 +73,37 @@ const S = window.__LF = {
   stop() { if (this.worker) this.worker.terminate(); if (badge) badge.remove(); if (this.btn) this.btn.remove(); }
 };
 const cd = (k, ms) => { const t = Date.now(); if (t - (S.last[k] || 0) < ms) return false; S.last[k] = t; return true; };
+// v1.8.5: F6 con cooldown y aviso configurable.
+// F6 CON COOLDOWN + GANCHO DE AVISO (23-12-2026). Inerte hasta configurarlo desde consola:
+//   __LF.aviso.set({ nombres: ['Fulano'], patrones: ['^pk ', 'te voy a matar'], criaturas: false, ms: 4000 })   ·   __LF.aviso.ver()   ·   __LF.aviso.prueba()
+//   nombres = exactos (sin mayúsculas) · patrones = RegExp · criaturas = también dispara con cualquier bicho de Battle · ms entre 3000 y 5000.
+//   Los nicks propios (los de ME en alertas.js + el personaje activo) nunca disparan: ni en Battle ni en el texto del log.
+const PROPIOS = ['Matadorr', 'Best Mage', 'Lady Flow', 'Don Rascaditas'];
+const teclaCd = (k, ms) => { let t0 = 0; return motivo => { const t = Date.now(); if (t - t0 < ms) return false; t0 = t; press(k); S.L('tecla ' + k + ' · ' + motivo); return true; }; };
+const aviso = (() => {
+  const SK = '__jmAvisoF6Lady', TECLA = 'F6', base = { ms: 4000, nombres: [], patrones: [], criaturas: false };
+  const esc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = p => { try { return new RegExp(p, 'i'); } catch (e) { return new RegExp(esc(p), 'i'); } };
+  let C = base; try { C = { ...base, ...JSON.parse(localStorage.getItem(SK) || '{}') }; } catch (e) {}
+  let RES = [], dispara = () => false;
+  const arma = () => { RES = (C.patrones || []).filter(Boolean).map(re); C.ms = Math.min(5000, Math.max(3000, +C.ms || 4000)); dispara = teclaCd(TECLA, C.ms); };
+  const activo = () => !!((C.nombres || []).length || RES.length || C.criaturas);
+  const yo = () => { const e = document.querySelector('.character-select-row.selected .character-select-name'); return e ? e.textContent.trim() : ''; };
+  const propio = n => { const l = String(n || '').toLowerCase(), y = yo().toLowerCase(); return (!!y && l.includes(y)) || PROPIOS.some(p => l.includes(p.toLowerCase())); };
+  const coincide = n => (C.nombres || []).some(x => String(x).trim().toLowerCase() === n.toLowerCase()) || RES.some(r => r.test(n));
+  const sinPropios = t => [...PROPIOS, yo()].filter(Boolean).reduce((s, p) => s.replace(new RegExp(esc(p), 'gi'), ' '), String(t || ''));
+  const scan = () => { if (!activo()) return; for (const w of battle()) {
+    const n = ((w.querySelector('.battle-window-target-title') || {}).textContent || '').trim(); if (!n || propio(n)) continue;
+    if (coincide(n) || (C.criaturas && MON.test(n))) { dispara('Battle: ' + n); return; } } };
+  const log = e => { const k = e && e.detail && e.detail.kind, why = String((e && e.detail && e.detail.why) || ''); if (!activo() || !why || k === 'antibot') return;
+    const t = sinPropios(why); if (RES.some(r => r.test(t)) || (C.nombres || []).some(x => String(x).trim() && new RegExp('\\b' + esc(String(x).trim()) + '\\b', 'i').test(t))) dispara('log ' + k + ': ' + why.slice(0, 60)); };
+  arma();
+  return { scan, log, ver: () => JSON.parse(JSON.stringify(C)), prueba: () => dispara('prueba'),
+    set(o) { C = { ...C, ...(o || {}) }; try { localStorage.setItem(SK, JSON.stringify(C)); } catch (e) {} arma(); S.L('aviso ' + TECLA + ': ' + (activo() ? 'ON' : 'inerte')); return this.ver(); } };
+})();
+window.addEventListener('jm-alerta', aviso.log);
+S.aviso = aviso;
+{ const st0 = S.stop; S.stop = function () { window.removeEventListener('jm-alerta', aviso.log); return st0.call(this); }; }
 
 /* ---------- localizador (minimapa vs mapa guardado en IndexedDB) ---------- */
 const L = window.__LOC = { map: new Map(), pos: null };
@@ -487,7 +518,8 @@ async function boot() {
   S.worker = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),50)'], { type: 'text/javascript' })));
   S.worker.onmessage = () => { const n = Date.now(); for (const j of jobs) if (n - j.t >= j.ms) { j.t = n; j.f(); } };
   jobs.push({ f: safe(S.vigia), ms: 10000, t: 0 });   // aviso de 3 min parada
-  S.L('ON v1.8.4 (knight, F1)' + (TILES ? ' · réplica de la vuelta de JM (' + CR.length + ' casillas)' : ''));
+  jobs.push({ f: safe(aviso.scan), ms: 500, t: 0 });   // v1.8.5: aviso F6
+  S.L('ON v1.8.5 (knight, F1)' + (TILES ? ' · réplica de la vuelta de JM (' + CR.length + ' casillas)' : ''));
 }
 boot();
 })();

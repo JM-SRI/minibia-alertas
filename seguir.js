@@ -102,7 +102,7 @@
 //     5) a los 25 s sin ella: pitido y quieto («ven a por mí»).
 //   Con Seguir ON hay que tener la CAZA de Don en OFF (si no, su bot le lleva por su ruta) y su ventana a la vista.
 (() => {
-  const VER = '3.24.0';   // 23-12-2026 (CEO: «quítale a Best Mage todo y que cace, le dejo con sword»): Best Mage sin Lady ni Don en Battle no sigue ni tira HMM y carga larvas_mago.js (caza de larvas a espada, solo actúa dentro de la cueva); con ellos en Battle la para   // 23-12-2026 (CEO: «déjalos en escarabs como siempre»): sin Best Mage en Battle, Don no sigue ni persigue con este módulo (manda su caza de siempre)   // 22-12-2026 (CEO: «no le estás esperando al mago, va muy rápido Lady»): en VUELTAS Lady se para en seco (clic en su casilla) y no sigue hasta tener a Best Mage a ≤3 y a Don a ≤4 en pantalla (90 s sin verlos → se apaga)   // 22-12-2026 (CEO: «al final habrá que poner que persigan… atacar a los dos a la vez y estar coordinados»): Lady y Don en CHASE, Best Mage en STAND; los dos knights convergen en el bicho más tocado (cambian si otro está 3% más bajo); Don no se mueve tras Lady mientras pega (si ella está a ≤6)   // 22-12-2026 (CEO: «desde este punto hasta arriba dando vueltas»): una vez, se guardan aparte los puntos viejos y la vuelta empieza de cero   // 20-12-2026 (CEO: «no atacas a los demon skeleton»): fuera el veto; era por los summons. Si Best Mage vuelve a invocarlos, reponerlo
+  const VER = '3.24.1';   // 23-12-2026: F6 con cooldown (3-5 s) y aviso configurable por Battle/log (__jmSeguir.aviso.set), nicks propios excluidos; se calla si hay larvas con su propio aviso (__LF.aviso)   // 23-12-2026 (CEO: «quítale a Best Mage todo y que cace, le dejo con sword»): Best Mage sin Lady ni Don en Battle no sigue ni tira HMM y carga larvas_mago.js (caza de larvas a espada, solo actúa dentro de la cueva); con ellos en Battle la para   // 23-12-2026 (CEO: «déjalos en escarabs como siempre»): sin Best Mage en Battle, Don no sigue ni persigue con este módulo (manda su caza de siempre)   // 22-12-2026 (CEO: «no le estás esperando al mago, va muy rápido Lady»): en VUELTAS Lady se para en seco (clic en su casilla) y no sigue hasta tener a Best Mage a ≤3 y a Don a ≤4 en pantalla (90 s sin verlos → se apaga)   // 22-12-2026 (CEO: «al final habrá que poner que persigan… atacar a los dos a la vez y estar coordinados»): Lady y Don en CHASE, Best Mage en STAND; los dos knights convergen en el bicho más tocado (cambian si otro está 3% más bajo); Don no se mueve tras Lady mientras pega (si ella está a ≤6)   // 22-12-2026 (CEO: «desde este punto hasta arriba dando vueltas»): una vez, se guardan aparte los puntos viejos y la vuelta empieza de cero   // 20-12-2026 (CEO: «no atacas a los demon skeleton»): fuera el veto; era por los summons. Si Best Mage vuelve a invocarlos, reponerlo
   {  // una copia más vieja nunca pisa a una más nueva que está en marcha (la extensión sigue metiendo la suya)
     const w0 = window.__jmSeguir, n = v => String(v || '0').split('.').reduce((a, q) => a * 1000 + (+q || 0), 0);
     if (w0 && !w0.parada && n(w0.VER) > n(VER)) { console.log('[JM] seguir ' + VER + ' descartada: ya va la ' + w0.VER); return; }
@@ -114,7 +114,7 @@
   const S = window.__jmSeguir = { VER, log: [], mem: () => JSON.parse(localStorage.getItem('__jmEscaleras') || '{}'), on: (localStorage.getItem(KEY) || '0') !== '0', n: { paso: 0, clic: 0, atk: 0, esc: 0, hmm: 0 } };
   S.L = m => { S.log.push(new Date().toTimeString().slice(0, 8) + ' ' + m); if (S.log.length > 60) S.log.shift(); };
   const charName = () => { const e = document.querySelector('.character-select-row.selected .character-select-name'); return e ? e.textContent.trim() : ''; };
-  const KC = { F1: 112, F5: 116, F8: 119, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
+  const KC = { F1: 112, F5: 116, F6: 117, F8: 119, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
   const press = k => { const o = { key: k, code: k, keyCode: KC[k], which: KC[k], bubbles: true, cancelable: true, view: window }; document.body.dispatchEvent(new KeyboardEvent('keydown', o)); setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keyup', o)), 40); };
   function clickAt(el, x, y, der) {
     const btn = der ? 2 : 0, bs = der ? 2 : 1;
@@ -146,6 +146,37 @@
   const NPCS = /^(Melchior|Alesar|Yaman|Baa'?leal|Malor|Gabel|Bo'?ques|Fa'?hradin|Haroun|Nah'?Bob|Umar|Ubaid|Rata'?mari|Sandra|Chrystal|Frederik|Jack Fate)$/i;
   // a quién puede atacar el bot de este personaje
   const esObj = w => { const n = nm(w); if (!n || esJugador(w)) return false; if (MALO.test(n)) return true; return !/LVL\s*\d/i.test(w.textContent) && !NPCS.test(n); };
+  // F6 CON COOLDOWN + GANCHO DE AVISO (23-12-2026). Inerte hasta configurarlo desde consola:
+  //   __jmSeguir.aviso.set({ nombres: ['Fulano'], patrones: ['^pk ', 'te voy a matar'], criaturas: false, ms: 4000 })   ·   __jmSeguir.aviso.ver()   ·   __jmSeguir.aviso.prueba()
+  //   nombres = exactos (sin mayúsculas) · patrones = RegExp · criaturas = también dispara con cualquier bicho de Battle · ms entre 3000 y 5000.
+  //   Los nicks propios (los de ME en alertas.js + el personaje activo) nunca disparan: ni en Battle ni en el texto del log.
+  const PROPIOS = ['Matadorr', 'Best Mage', 'Lady Flow', 'Don Rascaditas'];
+  const teclaCd = (k, ms) => { let t0 = 0; return motivo => { const t = Date.now(); if (t - t0 < ms) return false; t0 = t; press(k); S.L('tecla ' + k + ' · ' + motivo); return true; }; };
+  const aviso = (() => {
+    const SK = '__jmAvisoF6Seguir', TECLA = 'F6', base = { ms: 4000, nombres: [], patrones: [], criaturas: false };
+    const esc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = p => { try { return new RegExp(p, 'i'); } catch (e) { return new RegExp(esc(p), 'i'); } };
+    let C = base; try { C = { ...base, ...JSON.parse(localStorage.getItem(SK) || '{}') }; } catch (e) {}
+    let RES = [], dispara = () => false;
+    const arma = () => { RES = (C.patrones || []).filter(Boolean).map(re); C.ms = Math.min(5000, Math.max(3000, +C.ms || 4000)); dispara = teclaCd(TECLA, C.ms); };
+    const activo = () => !!((C.nombres || []).length || RES.length || C.criaturas);
+    const yo = () => { const e = document.querySelector('.character-select-row.selected .character-select-name'); return e ? e.textContent.trim() : ''; };
+    const propio = n => { const l = String(n || '').toLowerCase(), y = yo().toLowerCase(); return (!!y && l.includes(y)) || PROPIOS.some(p => l.includes(p.toLowerCase())); };
+    const coincide = n => (C.nombres || []).some(x => String(x).trim().toLowerCase() === n.toLowerCase()) || RES.some(r => r.test(n));
+    const sinPropios = t => [...PROPIOS, yo()].filter(Boolean).reduce((s, p) => s.replace(new RegExp(esc(p), 'gi'), ' '), String(t || ''));
+    const scan = () => { if (!activo()) return; for (const w of battle()) {
+      const n = nm(w); if (!n || propio(n)) continue;
+      if (coincide(n) || (C.criaturas && esObj(w))) { dispara('Battle: ' + n); return; } } };
+    const log = e => { const k = e && e.detail && e.detail.kind, why = String((e && e.detail && e.detail.why) || ''); if (!activo() || !why || k === 'antibot') return;
+      const t = sinPropios(why); if (RES.some(r => r.test(t)) || (C.nombres || []).some(x => String(x).trim() && new RegExp('\\b' + esc(String(x).trim()) + '\\b', 'i').test(t))) dispara('log ' + k + ': ' + why.slice(0, 60)); };
+    arma();
+    return { scan, log, ver: () => JSON.parse(JSON.stringify(C)), prueba: () => dispara('prueba'),
+      set(o) { C = { ...C, ...(o || {}) }; try { localStorage.setItem(SK, JSON.stringify(C)); } catch (e) {} arma(); S.L('aviso ' + TECLA + ': ' + (activo() ? 'ON' : 'inerte')); return this.ver(); } };
+  })();
+  const avisoLibre = () => !(window.__LF && window.__LF.aviso);   // con larvas_ladyflow / larvas_mago cargadas manda su aviso: aquí no se pulsa (evita F6+F6 o F6+F12)
+  const avisoLog = e => { if (avisoLibre()) aviso.log(e); };
+  window.addEventListener('jm-alerta', avisoLog);
+  S.aviso = aviso;
   let malosT = 0, malosN = new Set();
   const esMalo = t => { t = t.trim(); if (!t) return false; const n = Date.now(); if (n - malosT > 250) { malosT = n; malosN = new Set(battle().filter(esObj).map(nm)); } return malosN.has(t); };   // etiqueta en pantalla = bicho atacable de Battle
   const caballero = () => charName() !== 'Best Mage';
@@ -613,9 +644,10 @@
     catch (e) { S.err = String(e); } finally { ocupado = false; }
   }
   const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),200)'], { type: 'text/javascript' })));
-  w.onmessage = tick;
+  w.onmessage = () => { tick(); if (avisoLibre() && cd('aviso', 500)) { try { aviso.scan(); } catch (e) { S.err = String(e); } } };   // v3.24.1: aviso F6
   S.stop = () => { try { vbt.remove(); document.removeEventListener('keydown', tecla, true); document.removeEventListener('mousedown', tecla, true); document.removeEventListener('mousedown', manoV, true); document.removeEventListener('keydown', manoV, true); pb.remove(); window.removeEventListener('keydown', onKs, true); window.removeEventListener('keyup', onKs, true); } catch (e) {} for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'contextmenu']) window.removeEventListener(t, tapaClic, true); window.removeEventListener('keydown', tapaF1, true); window.removeEventListener('keyup', tapaF1, true); w.terminate(); bt.remove(); hb2.remove(); rb.remove(); vb.remove(); document.removeEventListener('mousedown', onDown, true); document.removeEventListener('keydown', onKey, true); vuelca(); };
   { const st0 = S.stop; S.stop = () => { S.parada = true; return st0 && st0(); }; }
+  { const st1 = S.stop; S.stop = () => { window.removeEventListener('jm-alerta', avisoLog); return st1 && st1(); }; }   // v3.24.1
   S.L('v' + VER + ' activa'); console.log('[Minibia Seguir JM] v' + VER + ' activa (solo Don)');
 })();
 
