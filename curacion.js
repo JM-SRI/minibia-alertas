@@ -67,7 +67,7 @@
 // v3.9.0 (20-12-2026): COMIDA — Best Mage estaba a Food 00:00 diciendo «como (comida conocida)»: había aprendido mal el dibujo y le daba
 //   clic en bucle sin tirar exevo pan. Ahora comprueba que la Food SUBE; a los 3 clics sin subir olvida ese dibujo para siempre.
 (() => {
-  const VER = '3.10.2';   // 23-12-2026: el mínimo de 300 de maná para el exura de los knights solo en trío (con Best Mage en Battle); cazando solos, exura como siempre   // 22-12-2026 (CEO: «la exura solamente cuando tengas más de 300 de maná… guardar el maná para cuando te notes paralizado»): knights, exura solo con maná > 300   // 22-12-2026 (CEO: «tomas mana fluid hasta que vayas creando las HMMs»): Best Mage con menos de 40 HMM en la barra bebe mana fluid hasta 1200 para fabricar (adori gran F1); nunca si le quedan ≤20 fluids   // sio al 60% (CEO «por debajo del 60% basta») · 20-12-2026 (CEO): exura de los knights a <750 (antes 900): se quedaban sin maná por arañazos
+  const VER = '3.10.3';   // 23-12-2026: Best Mage solo bebe mana fluid para fabricar HMM con Lady o Don en Battle (cazando larvas solo, no)   // 23-12-2026: el mínimo de 300 de maná para el exura de los knights solo en trío (con Best Mage en Battle); cazando solos, exura como siempre   // 22-12-2026 (CEO: «la exura solamente cuando tengas más de 300 de maná… guardar el maná para cuando te notes paralizado»): knights, exura solo con maná > 300   // 22-12-2026 (CEO: «tomas mana fluid hasta que vayas creando las HMMs»): Best Mage con menos de 40 HMM en la barra bebe mana fluid hasta 1200 para fabricar (adori gran F1); nunca si le quedan ≤20 fluids   // sio al 60% (CEO «por debajo del 60% basta») · 20-12-2026 (CEO): exura de los knights a <750 (antes 900): se quedaban sin maná por arañazos
   const MALO = /dragon|djinn|marid|efreet/i;
   {  // una copia más vieja nunca pisa a una más nueva que está en marcha (la extensión sigue metiendo la suya)
     const w0 = window.__jmCura, n = v => String(v || '0').split('.').reduce((a, q) => a * 1000 + (+q || 0), 0);
@@ -122,7 +122,7 @@
     if ((h.v < 300 || h.v * 100 / h.max <= 60) && m.v >= 40 && cd('yo', 1000, t)) { press('F2'); S.n.gran = (S.n.gran || 0) + 1; return; }
     if (m.v >= 50 && ((baja && cd('escudoYa', 2000, t)) || cd('escudo', 180000, t))) { press('F3'); S.last.escudo = t; S.n.escudo = (S.n.escudo || 0) + 1; S.ult = 'utamo vita' + (baja ? ' (le bajó la vida)' : ''); return; }
     const hs = cuantas(['N*', '*']), fl = cuantas(['F10']); S.hmmStock = hs;
-    if (hs !== null && hs < 40 && fl !== null && fl > 20 && m.v < 1200 && !S.alguienMal && cd('obj', 1000, t)) { press('F10'); S.n.mfR = (S.n.mfR || 0) + 1; S.ult = 'mana fluid para fabricar HMM (quedan ' + hs + ')'; }
+    if (hs !== null && hs < 40 && [...document.querySelectorAll('#battle-window .battle-window-target-title')].some(e => /\b(Lady Flow|Don Rascaditas)\b/.test(e.textContent)) && fl !== null && fl > 20 && m.v < 1200 && !S.alguienMal && cd('obj', 1000, t)) { press('F10'); S.n.mfR = (S.n.mfR || 0) + 1; S.ult = 'mana fluid para fabricar HMM (quedan ' + hs + ')'; }
     else if (m.v < 900 && cd('obj', 1000, t)) { press('F10'); S.n.mf = (S.n.mf || 0) + 1; S.ult = 'mana fluid (' + m.v + ')'; }
     if (m.v >= 800) S.bajo = 0; else if (!S.bajo) S.bajo = t;
     S.anillo = localStorage.__jmAnillo === '1';
