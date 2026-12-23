@@ -5,10 +5,11 @@
 // v2.1.1 (17-12-2026): 👑 aviso cuando un Chancellor de la lista VIP pasa a conectado (verde). Solo pita; la desconexión se apunta en el historial.
 // v2.1.2 (CEO: «si ya me has puesto una alerta y se ha ido, no me cargues otra vez la misma… solo por nuevos mensajes»): 👤 una vez por persona cada 24 h, 💬 una vez por mensaje, 👑 VIP una vez cada 2 h. Se recuerda aunque se recargue la página.
 // v2.1.3 (CEO: «te estás centrando en un mensaje ya antiguo dentro del default y sigues sacando alertas»): staff y «te nombran» que vienen de una línea de chat, también UNA vez por mensaje (2 h). El chat de Minibia no lleva HH:MM y la línea vieja se repinta cada minuto.
+// v2.2.1 (23-12-2026, CEO: «me estaba hablando un monster y tenía que avisarlo»): vuelve 🗣 te hablan (dicen su nombre, «I smell you»…). Las líneas de party siguen fuera. Algo al lado, hay alguien y chat, como en 2.2.0.
 // v2.2.0 (19-12-2026, CEO: «el mensajito de join party fuera; solo quiero alertas cuando un chancellor, un god, cosas de esas, que si no me salen millones»):
 //   SOLO STAFF: 👑 god/chancellor, 👑 VIP chancellor conectado y 🤖 anti-bot. APAGADOS a la fuerza: te hablan/nombre (invitaciones de party…), algo al lado, hay alguien, chat.
 (() => {
-  const VER = '2.2.0';
+  const VER = '2.2.1';
   if (window.__jmAlertas && window.__jmAlertas.stop) { try { window.__jmAlertas.stop(); } catch (e) {} }   // versión vieja fuera
   const IV = [], OBS = [];
   const every = (f, ms) => { const i = setInterval(f, ms); IV.push(i); return i; };
@@ -19,7 +20,7 @@
   const NPCS = ['Sandra', 'Chrystal', 'Frederik', 'Alesar', 'Jack Fate'];  // NPCs: nunca alerta aunque digan su nombre
   let cfg = { antibot: true, god: true, nombre: true, suelo: true, persona: true, chat: true, vip: true, vol: 25 };
   try { cfg = Object.assign(cfg, JSON.parse(localStorage.getItem('__jmAlertasCfg') || '{}')); } catch (e) {}
-  const SOLO_STAFF = { nombre: false, suelo: false, persona: false, chat: false };
+  const SOLO_STAFF = { nombre: true, suelo: false, persona: false, chat: false };
   Object.assign(cfg, SOLO_STAFF);
   // ajustes y "Probar pitido" llegan desde el botón de la extensión
   const onMsg = ev => {
@@ -37,6 +38,7 @@
   const AB = /anti-?bot|verification/i;
   const AB_T = /\b(60|30)\s*(s\b|sec|seg)|\b1\s*min/i;
   const SPELL = /^(ex[a-z]*|ut[a-z]*|ad[a-z]*|exevo.*|exura.*|exori.*|utani.*|utamo.*|utana.*|adori.*|adura.*|aaaah\.*|.*\bhur\b.*|.*\bvita\b.*|.*\bgran\b.*)$/i;
+  const PARTY = /\bparty\b|shared experience/i;
   const PRES = /smell you|say something|speak|answer|you live|hear me|for prey|are you there|you there|still alive|are you alive|anybody there|anyone there|wake up/i;
 
   /* ---------- SONIDO + CARTEL ---------- */
@@ -120,7 +122,8 @@
     if (sp && (inList(sp.name, FRIENDS) || inList(sp.name, NPCS))) return;
     if (!(sp && sp.player) && /\{[a-z ]+\}|welcome on board|ask (me )?about|i can (take|bring) you|teleport you/i.test(t)) return;   // NPC (barqueros, Pemaret, Eremo…), también en bocadillo   // NPC (barqueros, Captain …): palabras entre llaves
     { const hm = t.match(/^\s*(\d{1,2}):(\d{2})/); if (hm) { const d = new Date(), m = d.getHours() * 60 + d.getMinutes(), lm = +hm[1] * 60 + +hm[2]; if (((m - lm) + 1440) % 1440 > 2) return; } }   // líneas viejas que se repintan al reconectar
-    if (sp && !sp.player && !battleNames().includes(sp.name.toLowerCase())) return;   // NPC (habla sin [nivel] y no sale en Battle)
+    if (!sp && PARTY.test(t)) return;   // v2.2.1: invitaciones y avisos de party, nunca
+    if (sp && !sp.player && !battleNames().includes(sp.name.toLowerCase()) && !ME_RE.test(t.slice(t.indexOf(':') + 1))) return;   // NPC (habla sin [nivel] y no sale en Battle)
     if (sp && sp.player) {                                         // v2.1.0: un jugador escribe (menos spells)
       knowPlayer(sp.name);
       const said = t.slice(t.indexOf(':') + 1).trim();
