@@ -2,8 +2,8 @@
 // @name         BEST MAGE — LARVAS A ESPADA (23-12-2026, CEO: «quítale a Best Mage todo lo que está haciendo y que cace, le dejo con sword»)
 // Copia de larvas_ladyflow 1.2.1. Su F1 es adori gran: aquí NO se pulsa F1, se ataca con clic en la fila de Battle.
 // @namespace    ladyflow
-// @version      1.2.4
-// @description  v1.2.3: pegado a un agujero ya no se queda clavado con «ruta: 0 puntos»: sale andando casilla a casilla. v1.2.1: buscar la posición ya no congela la pestaña (causaba «la página no responde» y Reconnecting fuera de la cueva). v1.2.0: ZONAS — detecta sola si está en larvas (Ankrahmun) o en Cyclopolis planta 8 (ruta de Matadorr/Best Mage, sin orcos ni caracol, evita escaleras y fuego); fuera de la cueva espera y se engancha al entrar. v1.1.2: si 2 veces seguidas (en 10 s) no puede quitar vida a la larva (está en otro lado), deja de atacar 6 s y sigue la ruta para acercarse. v1.1.1: zona prohibida del agujero central a 4 casillas (con 7 la ruta se quedaba en 1 punto); si la ruta sale muy corta se rehace. v1.1.0: botón PARAR/SEGUIR caza abajo a la izquierda (la cura sigue siempre); el aviso de objeto al lado ya NO para el bot (solo staff, anti-bot y te nombran). v1.0.9: con 'Reconnecting'/'You have been reconnected' sigue andando: 60 s sin hacer caso a alertas ni al aviso de staff (el chat se repinta). v1.0.8: al apartarse, solo hacia el lado contrario al agujero (nunca cruzándolo). v1.0.7: dentro de la zona del agujero se aparta SIEMPRE (también pegando), eligiendo la casilla más lejos del agujero; si no encuentra, flecha en dirección contraria. v1.0.6: nunca quieto — con 'There is no way' suelta la larva inalcanzable 3 s y sigue la ruta (o salta al siguiente punto); espera por larvas sin enganchar 4 s (antes 8); atasco a los 2 s. v1.0.5: aprende — desde la 2ª vuelta salta 2 de cada 3 vueltas los puntos donde nunca sale nada (y donde más salen espera más); agujero del centro 33164,32684 (baja a scarabs) prohibido en 7 casillas + chase fuera a ≤2 casillas; también se evita la marca de 33153,32686. v1.0.4: con una larva en Battle no sigue la ruta, va a por ella (solo si en 8 s no puede atacar a ninguna sigue andando). v1.0.3: con cualquier alerta de la extensión Alertas JM (objeto al lado, staff, anti-bot, te nombran) se queda QUIETO 2 min (sigue curando y pegando) y luego sigue solo. v1.0.2: chase SIEMPRE puesto (también cerca de agujeros); si en 2,5 s no le quita vida (bloqueado) cambia a la más cercana. v1.0.1: la lista de amigos (Chancellor en VIP) ya no dispara el QUIETO. v1.0 (13-12-2026): copia de MAGO MALO LARVAS v1.2 para Lady Flow (knight). Ataca con F1 (más cercano), chase siempre, recorre TODA la cueva de larvas de Ankrahmun (planta 8) con el mapa guardado, evita agujeros. NO cura: la curación va aparte (extensión Minibia Curación JM: F2 fluid <100, F3 exura <150, F4 utani hur maná >85). Bucles en Worker para que siga con la ventana minimizada. Graba el recorrido en localStorage "__ladyflow_trail".
+// @version      1.3.0
+// @description  v1.3.0 (24-12-2026, CEO: «que no pare de moverse por la cueva, coge la ruta que tenía Lady Flow»): andar de Lady: sin esperas en los puntos, 2 s como mucho por larva que no alcanza, flechas si hay veneno, anti-atasco y ruta rápida de calcular. v1.2.3: pegado a un agujero ya no se queda clavado con «ruta: 0 puntos»: sale andando casilla a casilla. v1.2.1: buscar la posición ya no congela la pestaña (causaba «la página no responde» y Reconnecting fuera de la cueva). v1.2.0: ZONAS — detecta sola si está en larvas (Ankrahmun) o en Cyclopolis planta 8 (ruta de Matadorr/Best Mage, sin orcos ni caracol, evita escaleras y fuego); fuera de la cueva espera y se engancha al entrar. v1.1.2: si 2 veces seguidas (en 10 s) no puede quitar vida a la larva (está en otro lado), deja de atacar 6 s y sigue la ruta para acercarse. v1.1.1: zona prohibida del agujero central a 4 casillas (con 7 la ruta se quedaba en 1 punto); si la ruta sale muy corta se rehace. v1.1.0: botón PARAR/SEGUIR caza abajo a la izquierda (la cura sigue siempre); el aviso de objeto al lado ya NO para el bot (solo staff, anti-bot y te nombran). v1.0.9: con 'Reconnecting'/'You have been reconnected' sigue andando: 60 s sin hacer caso a alertas ni al aviso de staff (el chat se repinta). v1.0.8: al apartarse, solo hacia el lado contrario al agujero (nunca cruzándolo). v1.0.7: dentro de la zona del agujero se aparta SIEMPRE (también pegando), eligiendo la casilla más lejos del agujero; si no encuentra, flecha en dirección contraria. v1.0.6: nunca quieto — con 'There is no way' suelta la larva inalcanzable 3 s y sigue la ruta (o salta al siguiente punto); espera por larvas sin enganchar 4 s (antes 8); atasco a los 2 s. v1.0.5: aprende — desde la 2ª vuelta salta 2 de cada 3 vueltas los puntos donde nunca sale nada (y donde más salen espera más); agujero del centro 33164,32684 (baja a scarabs) prohibido en 7 casillas + chase fuera a ≤2 casillas; también se evita la marca de 33153,32686. v1.0.4: con una larva en Battle no sigue la ruta, va a por ella (solo si en 8 s no puede atacar a ninguna sigue andando). v1.0.3: con cualquier alerta de la extensión Alertas JM (objeto al lado, staff, anti-bot, te nombran) se queda QUIETO 2 min (sigue curando y pegando) y luego sigue solo. v1.0.2: chase SIEMPRE puesto (también cerca de agujeros); si en 2,5 s no le quita vida (bloqueado) cambia a la más cercana. v1.0.1: la lista de amigos (Chancellor en VIP) ya no dispara el QUIETO. v1.0 (13-12-2026): copia de MAGO MALO LARVAS v1.2 para Lady Flow (knight). Ataca con F1 (más cercano), chase siempre, recorre TODA la cueva de larvas de Ankrahmun (planta 8) con el mapa guardado, evita agujeros. NO cura: la curación va aparte (extensión Minibia Curación JM: F2 fluid <100, F3 exura <150, F4 utani hur maná >85). Bucles en Worker para que siga con la ventana minimizada. Graba el recorrido en localStorage "__ladyflow_trail".
 // @match        https://minibia.com/play*
 // @run-at       document-idle
 // @grant        none
@@ -32,6 +32,7 @@ const press = k => { const kc = KC[k]; const o = { key: k, code: k, keyCode: kc,
 const battle = () => [...document.querySelectorAll('#battle-window .battle-window-target-wrapper')].filter(w => w.offsetParent && getComputedStyle(w).display !== 'none');
 const mons = () => battle().map(w => ({ w, name: ((w.querySelector('.battle-window-target-title') || {}).textContent || '').trim(), b: w.style.border || '' })).filter(e => MON.test(e.name));
 const fila = e => { if (!e) return; const w = e.w || e, r = w.getBoundingClientRect(); clickAt(w, r.x + r.width / 2, r.y + r.height / 2); };
+const llego = e => !((e.w || e).__jmNo > Date.now());
 const targeted = () => battle().find(w => /red/i.test(w.style.border || ''));
 
 function clickAt(el, x, y) {
@@ -45,6 +46,7 @@ function clickMM(dx, dy) { const m = document.getElementById('minimap'); const r
 let badge;
 if (window.__LF && window.__LF.stop) { try { window.__LF.stop(); } catch (e) {} }
 const S = window.__LF = {
+  VER: "1.3.0",
   EX: 210, UH: 120, heat: {}, UTANI_MANA: 470, log: [], last: {}, atk: 0, ex: 0, uh: 0, ut: 0,
   L(m) { this.log.push(new Date().toLocaleTimeString('es-ES') + ' ' + m); if (this.log.length > 2000) this.log.shift(); if (badge) badge.textContent = 'LADY FLOW: ' + m; },
   stop() { if (this.worker) this.worker.terminate(); if (badge) badge.remove(); if (this.btn) this.btn.remove(); }
@@ -140,11 +142,19 @@ function salida(s) {
   return null;
 }
 function buildTour(s) {
+  /* v-rapida 15-12: misma ruta exacta, sin congelar la pestaña (antes hasta 115 s en scarabs -> Reconnecting) */
+  const wc = new Map(), wk = (x, y) => { const k = K(x, y); let v = wc.get(k); if (v === undefined) { v = !!walk(x, y); wc.set(k, v); } return v; };
   const D = new Set([K(s.x, s.y)]), q = [[s.x, s.y]]; let h = 0;
-  while (h < q.length) { const [x, y] = q[h++]; for (const [ax, ay] of DIRS) { const nx = x + ax, ny = y + ay, kk = K(nx, ny); if (D.has(kk) || !walk(nx, ny)) continue; if (ax && ay && (!walk(x + ax, y) || !walk(x, y + ay))) continue; D.add(kk); q.push([nx, ny]); } }
-  const unc = new Set(D), pts = [];
-  while (unc.size) { let best = null, bc = -1; for (const st of unc) { const [x, y] = st.split(',').map(Number); let c = 0; for (let dx = -5; dx <= 5; dx++) for (let dy = -3; dy <= 3; dy++) if (unc.has(K(x + dx, y + dy))) c++; if (c > bc) { bc = c; best = [x, y]; } }
-    if (bc < 6) break; pts.push(best); for (let dx = -5; dx <= 5; dx++) for (let dy = -3; dy <= 3; dy++) unc.delete(K(best[0] + dx, best[1] + dy)); }
+  while (h < q.length) { const [x, y] = q[h++]; for (const [ax, ay] of DIRS) { const nx = x + ax, ny = y + ay, kk = K(nx, ny); if (D.has(kk) || !wk(nx, ny)) continue; if (ax && ay && (!wk(x + ax, y) || !wk(x, y + ay))) continue; D.add(kk); q.push([nx, ny]); } }
+  const n = q.length; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of q) { if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; }
+  const gw = x1 - x0 + 11, gh = y1 - y0 + 7, gi = (x, y) => (y - y0 + 3) * gw + (x - x0 + 5);
+  const un = new Uint8Array(gw * gh), cnt = new Int32Array(gw * gh), idx = new Int32Array(n);
+  for (let i = 0; i < n; i++) { idx[i] = gi(q[i][0], q[i][1]); un[idx[i]] = 1; }
+  for (let i = 0; i < n; i++) { const b = idx[i]; for (let dy = -3; dy <= 3; dy++) for (let dx = -5; dx <= 5; dx++) cnt[b + dy * gw + dx]++; }
+  const pts = [], min = 6; let left = n;
+  while (left) { let bi = -1, bc = -1; for (let i = 0; i < n; i++) { const b = idx[i]; if (un[b] && cnt[b] > bc) { bc = cnt[b]; bi = i; } }
+    if (bc < min) break; pts.push([q[bi][0], q[bi][1]]); const c0 = idx[bi];
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -5; dx <= 5; dx++) { const c = c0 + dy * gw + dx; if (!un[c]) continue; un[c] = 0; left--; for (let ey = -3; ey <= 3; ey++) for (let ex = -5; ex <= 5; ex++) cnt[c + ey * gw + ex]--; } }
   const ord = []; let cur = [s.x, s.y]; while (pts.length) { let bi = 0, bd = 1e9; pts.forEach((p, i) => { const d = Math.abs(p[0] - cur[0]) + Math.abs(p[1] - cur[1]); if (d < bd) { bd = d; bi = i; } }); cur = pts.splice(bi, 1)[0]; ord.push(cur); }
   return ord;
 }
@@ -170,7 +180,7 @@ new MutationObserver(list => { for (const r of list) for (const n of r.addedNode
 function healAtk() {
   const h = bar('health-bar'), m = bar('mana-bar'); if (!h || h.v <= 0) return;
   if (S.paused) return;
-  const ms = mons();
+  const ms = mons().filter(llego);
   if (ms.length && !targeted() && Date.now() > (S.noAtkUntil || 0) && cd('ATK', 1500)) { fila(ms.find(e => !/red/i.test(e.b))); S.atk++; S.L('ataco (' + ms.map(e => e.name).join(', ') + ')'); }
 }
 function extras() {
@@ -180,9 +190,21 @@ function extras() {
   if (wantChase !== isChase) { const b = document.querySelector(wantChase ? 'button.chase-mode-btn[title^="Chase"]' : 'button.chase-mode-btn[title^="Stand"]'); if (b) b.click(); }
   const tw = targeted(); if (tw && !S.wasT) S.heat[W.i] = (S.heat[W.i] || 0) + 1; S.wasT = !!tw;
   const w = targeted();
-  if (w) { const hb = w.querySelector('.battle-window-target-stats-bar.health'); const key = (w.querySelector('.battle-window-target-title') || {}).textContent + '|' + (hb ? hb.style.width : '');
-    if (S.tk !== key) { S.tk = key; S.tkT = t; } else if (t - S.tkT > 2500 && t - (S.last.sw || 0) > 2500) { S.last.sw = t; S.tkT = t; fila(mons().find(e => !/red/i.test(e.b))); S.blk = (S.blk || []).filter(x => t - x < 10000); S.blk.push(t); if (S.blk.length >= 2) { S.blk = []; S.noAtkUntil = t + 6000; W.monNoTgt = 0; W.path = null; W.clickT = null; W.lastClick = 0; S.L('larvas inalcanzables → me muevo 6 s por la ruta'); } else S.L('bloqueado → al más cercano'); } }
+  if (w) { const hb = w.querySelector('.battle-window-target-stats-bar.health'); const key = (w.querySelector('.battle-window-target-title') || {}).textContent + '|' + (hb ? hb.style.width : '') + '|' + (L.pos ? L.pos.x + ',' + L.pos.y : '');
+    if (S.tk !== key || S.tkW !== w) { S.tk = key; S.tkW = w; S.tkT = t; }
+    else if (t - S.tkT > 4000) { S.tkT = t; S.tk = null; w.__jmNo = t + 8000; fila(w); W.monNoTgt = 0; W.path = null; W.clickT = null; W.lastClick = 0; S.L('no llego a esa larva → la suelto y sigo la ruta'); } }   // v1.3.0: 4 s sin moverse ni quitarle vida (otro lado del muro)
   else S.tk = null;
+}
+const AK = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
+function arrowStep(dx, dy) {   // dx,dy = hacia dónde ir (relativo); da 1 paso con flecha
+  const pos = L.pos; if (!pos) return;
+  let nx = Math.sign(dx), ny = Math.sign(dy);
+  if (Math.abs(dx) > 1 || Math.abs(dy) > 1) { let pp = null; try { pp = path(pos, [pos.x + dx, pos.y + dy]); } catch (e) {} if (pp && pp[0]) { nx = pp[0][0] - pos.x; ny = pp[0][1] - pos.y; } }
+  if (nx && ny) { const z = 8, okx = FLOOR.has(L.px(pos.x + nx, pos.y, z)), oky = FLOOR.has(L.px(pos.x, pos.y + ny, z));
+    if (okx && !oky) ny = 0; else if (oky && !okx) nx = 0; else if ((W.alt = !W.alt)) nx = 0; else ny = 0; }
+  if (!nx && !ny) return;
+  const k = nx > 0 ? 'ArrowRight' : nx < 0 ? 'ArrowLeft' : ny > 0 ? 'ArrowDown' : 'ArrowUp';
+  KC[k] = AK[k]; press(k); W.arrowTo = [pos.x + nx, pos.y + ny, 8, Date.now()];
 }
 function walker() {
   if (!W.on || !L.pos || S.paused) return;
@@ -199,10 +221,18 @@ function walker() {
   if (!W.lastPos || W.lastPos.x !== pos.x || W.lastPos.y !== pos.y) { W.trail.push([Date.now(), pos.x, pos.y, 8]); W.stuckSince = Date.now(); try { localStorage.setItem('__ladyflow_trail', JSON.stringify(W.trail.slice(-8000))); } catch (e) {} }
   W.lastPos = { ...pos };
   if (Date.now() < S.staffUntil) return;
+  {   // v1.3.0: ANTI-ATASCO de Lady: 4 s sin moverse y sin pegar → flecha a una casilla libre; 12 s → rehace la ruta
+    const u = W.trail.length ? W.trail[W.trail.length - 1][0] : Date.now(), quieto = Date.now() - Math.max(u, W.pego || 0, W.desde || (W.desde = Date.now()));
+    if (targeted()) W.pego = Date.now();
+    else if (quieto > 4000 && cd('antiatasco', 900)) {
+      const li = [[1,0,'ArrowRight'],[-1,0,'ArrowLeft'],[0,1,'ArrowDown'],[0,-1,'ArrowUp']].filter(([a, b]) => FLOOR.has(L.px(pos.x + a, pos.y + b, 8)) && !S.danger(pos.x + a, pos.y + b));
+      if (li.length) { W.aa = ((W.aa || 0) + 1) % li.length; arrowStep(li[W.aa][0], li[W.aa][1]); S.L('quieto ' + Math.round(quieto / 1000) + ' s → flecha para desatascar'); }
+      if (quieto > 12000 && cd('rehaz', 10000)) { W.wp = []; W.i = 0; W.path = null; W.clickT = null; S.L('12 s sin moverme → rehago la ruta'); return; }
+    } }
   // v1.0.6: "There is no way" / "You cannot walk here" → no quedarse quieto: soltar la larva inalcanzable y seguir la ruta
   if (S.noway && Date.now() - S.noway < 1500) { S.noway = 0; S.noways = (S.noways || 0) + 1;
     if (targeted()) { fila(targeted()); S.noAtkUntil = Date.now() + 3000; W.monNoTgt = Date.now() - 8000; S.L('no way → suelto la larva y sigo'); }
-    else if (W.wp.length) { W.i = (W.i + 1) % W.wp.length; S.L('no way → siguiente punto ' + (W.i + 1)); }
+    else if (W.wp.length) { if ((W.flTry || 0) < 2) { W.flTry = (W.flTry || 0) + 1; W.flechas = Date.now() + 6000; S.L('no way (veneno en el pasillo) → paso con flechas'); } else { W.flTry = 0; W.i = (W.i + 1) % W.wp.length; S.L('no way → siguiente punto ' + (W.i + 1)); } }
     W.path = null; W.clickT = null; W.stuckSince = Date.now(); W.lastClick = 0; }
   if (S.danger(pos.x, pos.y)) {   // v1.0.7: apartarse SIEMPRE, también pegando (antes no encontraba casilla y se quedaba clavado al lado del agujero)
     const h = S.HOLES.map(h => [h, Math.max(Math.abs(h[0] - pos.x), Math.abs(h[1] - pos.y))]).sort((a, b) => a[1] - b[1])[0][0];
@@ -217,20 +247,20 @@ function walker() {
     return; }
   if (targeted()) { W.stuckSince = Date.now(); W.path = null; W.clickT = null; W.monNoTgt = 0; return; }
   // v1.0.4: si hay una larva en Battle, NO seguir la ruta: esperar a engancharla (F1). Solo si en 8 s no se puede atacar a ninguna, seguir andando.
-  if (mons().length) { if (!W.monNoTgt) W.monNoTgt = Date.now(); if (Date.now() - W.monNoTgt < 4000 && Date.now() > (S.noAtkUntil || 0)) { W.stuckSince = Date.now(); W.path = null; W.clickT = null; return; } }
+  if (mons().filter(llego).length) { if (!W.monNoTgt) W.monNoTgt = Date.now(); if (Date.now() - W.monNoTgt < 2000 && Date.now() > (S.noAtkUntil || 0)) { W.stuckSince = Date.now(); W.path = null; W.clickT = null; return; } }
   else W.monNoTgt = 0;
   const g = W.wp[W.i];
   if (Math.max(Math.abs(g[0] - pos.x), Math.abs(g[1] - pos.y)) <= 2) {
-    const hv = S.heat[W.i] || 0; if (hv >= 3 && !W.waitT) W.waitT = Date.now() + Math.min(6000, 1000 * hv);   // donde más salen, espera un poco
-    if (W.waitT && Date.now() < W.waitT) return; W.waitT = 0;
+    W.flechas = 0; W.flTry = 0; W.stk = 0;   // v1.3.0: sin esperas en los puntos
     W.i = (W.i + 1) % W.wp.length; if (!W.i) W.laps++;
     // v1.0.5: desde la 2ª vuelta, los puntos donde nunca ha salido nada se saltan 2 de cada 3 vueltas
     if (W.laps >= 1 && W.laps % 3 !== 0 && W.wp.some((_, j) => (S.heat[j] || 0) > 0)) { let g2 = 0; while (!(S.heat[W.i] || 0) && g2++ < W.wp.length) { W.i = (W.i + 1) % W.wp.length; if (!W.i) W.laps++; } }
     W.path = null; W.clickT = null; S.L('punto ' + (W.i + 1) + '/' + W.wp.length + ' (vuelta ' + (W.laps + 1) + ')'); return; }
-  if (Date.now() - W.stuckSince > 2000) { W.path = null; W.clickT = null; W.stuckSince = Date.now(); W.stk = (W.stk || 0) + 1; if (W.stk >= 2) { W.stk = 0; W.i = (W.i + 1) % W.wp.length; S.L('atascado → punto ' + (W.i + 1)); } return; }
+  if (Date.now() - W.stuckSince > 2000) { W.path = null; W.clickT = null; W.stuckSince = Date.now(); W.stk = (W.stk || 0) + 1; if (W.stk === 1 && Date.now() > (W.flechas || 0)) { W.flechas = Date.now() + 6000; S.L('atascado → pruebo con flechas (por si hay veneno)'); } if (W.stk >= 3) { W.stk = 0; W.i = (W.i + 1) % W.wp.length; S.L('atascado → punto ' + (W.i + 1)); } return; }
   if (!W.path) W.path = path(pos, g); if (!W.path) { W.i = (W.i + 1) % W.wp.length; return; }
   let idx = 0; for (let i = 0; i < W.path.length; i++) if (W.path[i][0] === pos.x && W.path[i][1] === pos.y) idx = i + 1;
   W.path = W.path.slice(idx);
+  if (Date.now() < (W.flechas || 0) && W.path.length) { if (Date.now() - W.lastClick >= 230) { arrowStep(W.path[0][0] - pos.x, W.path[0][1] - pos.y); W.lastClick = Date.now(); } return; }   // v1.3.0: pasa por encima del veneno
   let tgt = null; for (let i = 0; i < W.path.length; i++) { const [x, y] = W.path[i]; if (Math.abs(x - pos.x) > 6 || Math.abs(y - pos.y) > 4) break; tgt = W.path[i]; if (S.danger(x, y, 3) && i >= 1) break; }
   if (!tgt) { W.path = null; return; }
   const ct = W.clickT, nr = ct && Math.max(Math.abs(ct[0] - pos.x), Math.abs(ct[1] - pos.y)) <= 1;
